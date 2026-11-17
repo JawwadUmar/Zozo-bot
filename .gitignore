@@ -3,7 +3,8 @@ pages/
 .env
 __pycache__/
 venv
-data
+data/*
+!data/system_prompt.md
 data/job_applications.md
 data/resume.txt
 data/session

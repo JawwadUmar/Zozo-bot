@@ -37,6 +37,9 @@ class ApplicationState(TypedDict):
     form_fields: list
     contact_info_fields: list[dict[str, Any]]
     additional_questions: list[dict[str, Any]]
+    resume_context: str
+    answer_system_prompt: str
+    generated_answers: list[dict[str, Any]]
     application_answers: dict
 
     # Recovery

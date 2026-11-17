@@ -1,6 +1,9 @@
 from langgraph.graph import END, START, StateGraph
 
 from app.agent.node.wait_for_human_input_node import wait_for_human_input_node
+from app.agent.node.load_resume_node import load_resume_node
+from app.agent.node.generate_question_answers_node import generate_question_answers_node
+from app.agent.node.handle_work_experience_node import handle_work_experience_node
 
 from app.agent.node.handle_login_node import handle_login
 from app.agent.node.initialize_browser import initialize_browser
@@ -65,6 +68,8 @@ def _route(route):
 
 builder = StateGraph(ApplicationState)
 nodes = {
+    "load_resume_node": load_resume_node, "generate_question_answers_node": generate_question_answers_node,
+    "handle_work_experience_node": handle_work_experience_node,
     "initialize_browser": initialize_browser, "handle_login": handle_login,
     "load_jobs_page": load_jobs_page, "extract_jobs_node": extract_jobs_node,
     "should_apply_node": should_apply_node, "click_job_node": click_job_node,
@@ -87,7 +92,8 @@ def connect(name, route, destinations):
     builder.add_conditional_edges(name, _route(route),
                                   {**destinations, "checkpoint": "wait_for_human_input_node"})
 
-connect("initialize_browser", lambda s: "next", {"next": "handle_login"})
+connect("initialize_browser", lambda s: "next", {"next": "load_resume_node"})
+connect("load_resume_node", lambda s: "next", {"next": "handle_login"})
 connect("handle_login", lambda s: "next" if s.get("is_logged_in") else "checkpoint", {"next": "load_jobs_page"})
 connect("load_jobs_page", lambda s: "next", {"next": "extract_jobs_node"})
 connect("extract_jobs_node", _route_after_extract, {"evaluate": "should_apply_node", "paginate": "next_page_node", "end": "wait_for_human_input_node"})
@@ -99,9 +105,11 @@ connect("fill_contact_info_node", lambda s: "next", {"next": "click_next_node"})
 connect("click_next_node", lambda s: "detect", {"detect": "detect_application_section_node"})
 connect("detect_application_section_node", lambda s: s.get("current_form_step", "other"),
         {"resume": "handle_resume_section_node", "additional_questions": "inspect_additional_questions_node",
-         "work_experience": "wait_for_human_input_node", "contact_info": "wait_for_human_input_node", "other": "wait_for_human_input_node"})
+         "work_experience": "handle_work_experience_node", "contact_info": "wait_for_human_input_node", "other": "wait_for_human_input_node"})
 connect("handle_resume_section_node", lambda s: "next", {"next": "click_next_node"})
-connect("inspect_additional_questions_node", lambda s: "fill", {"fill": "handle_additional_questions_node"})
+connect("inspect_additional_questions_node", lambda s: "generate", {"generate": "generate_question_answers_node"})
+connect("generate_question_answers_node", lambda s: "fill", {"fill": "handle_additional_questions_node"})
+connect("handle_work_experience_node", lambda s: "next", {"next": "click_next_node"})
 connect("handle_additional_questions_node", lambda s: "next", {"next": "click_next_node"})
 connect("advance_job_node", _route_after_advance, {"evaluate": "should_apply_node", "paginate": "next_page_node"})
 connect("next_page_node", _route_after_pagination, {"extract": "extract_jobs_node", "end": "wait_for_human_input_node"})
@@ -151,14 +159,14 @@ if __name__ == "__main__":
             "error": None,
         }
 
+        existing_sessions = set(browser_manager.sessions)
         try:
             final_state = await graph.ainvoke(initial_state)
         except Exception as exc:
             final_state = {**initial_state, "failed_node": "graph", "error": f"{type(exc).__name__}: {exc}"}
             await wait_for_human_input_node(final_state)
-        print("\nWorkflow state:")
-        pprint(final_state, sort_dicts=False)
-        print("Browser session remains active. Stop this process when you are finished.")
-        await asyncio.Event().wait()
+        print("Workflow finished. Closing browser after confirmation.")
+        for session_id in set(browser_manager.sessions) - existing_sessions:
+            await browser_manager.close(session_id)
 
     asyncio.run(main())

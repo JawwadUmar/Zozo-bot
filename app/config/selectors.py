@@ -12,7 +12,7 @@ Usage:
 """
 
 # ==============================================================================
-# LOGIN PAGE  (source: app/bot/handle_login.py → handleLogin)
+# LOGIN PAGE  (source: app/bot/handle_login.py â†’ handleLogin)
 # ==============================================================================
 
 # get_by_label("Email or phone", exact=True).locator("visible=true")
@@ -28,7 +28,7 @@ LOGIN_SUBMIT_BUTTON = ["get_by_role:button:Sign in"]
 LOGIN_SUCCESS_URL_PATTERN = ["**/feed/**"]
 
 # ==============================================================================
-# JOB SEARCH RESULTS PAGE  (source: app/bot/bot_runner.py → run_bot)
+# JOB SEARCH RESULTS PAGE  (source: app/bot/bot_runner.py â†’ run_bot)
 # ==============================================================================
 
 # CSS selector for job cards in search results list
@@ -41,11 +41,11 @@ JOB_NEXT_PAGE_BUTTON = 'button[data-testid="pagination-controls-next-button-visi
 JOB_CURRENT_PAGE_BUTTON = 'ul[data-testid="pagination-controls-list"] button[aria-current="true"]'
 
 # Text selector to detect "Already Applied" status on a job card
-# Used in: run_bot — card.locator(...)
+# Used in: run_bot â€” card.locator(...)
 JOB_CARD_APPLIED_INDICATOR = ["li:has-text('Applied')"]
 
 # ==============================================================================
-# SUCCESS / DISMISS MODAL  (source: app/bot/bot_runner.py → close_success_modal, run_bot)
+# SUCCESS / DISMISS MODAL  (source: app/bot/bot_runner.py â†’ close_success_modal, run_bot)
 # ==============================================================================
 
 # Dismiss button on the post-application success modal
@@ -58,7 +58,7 @@ DISMISS_MODAL_BUTTON = [
 ]
 
 # ==============================================================================
-# EASY APPLY BUTTON  (source: app/bot/click_easy_apply.py → clickEasyApply)
+# EASY APPLY BUTTON  (source: app/bot/click_easy_apply.py â†’ clickEasyApply)
 # ==============================================================================
 
 # The main "Easy Apply" button on the job detail pane
@@ -180,7 +180,7 @@ RADIO_BUTTON_OPTION_LABEL = ["label[data-test-text-selectable-option__label]"]
 RADIO_YES_OPTION = ["label:has-text('Yes')"]
 
 # ==============================================================================
-# JOB DETAIL — TITLE & COMPANY  (source: app/bot/connect_hiring_team.py → _get_current_job_context)
+# JOB DETAIL â€” TITLE & COMPANY  (source: app/bot/connect_hiring_team.py â†’ _get_current_job_context)
 # ==============================================================================
 
 # Job title selectors on the job detail top card
@@ -244,7 +244,7 @@ HIRING_TEAM_SECTION_FALLBACK = [
 HIRING_TEAM_PROFILE_LINK = ["a[href*='/in/']"]
 
 # ==============================================================================
-# PROFILE PAGE — CONNECTION STATUS  (source: app/bot/connect_hiring_team.py)
+# PROFILE PAGE â€” CONNECTION STATUS  (source: app/bot/connect_hiring_team.py)
 # ==============================================================================
 
 # "Pending" connection request indicators (scoped under PROFILE_TOP_CARD)
@@ -263,7 +263,7 @@ ALREADY_CONNECTED = [
 ]
 
 # ==============================================================================
-# PROFILE PAGE — CONNECT FLOW  (source: app/bot/connect_hiring_team.py → _click_connect)
+# PROFILE PAGE â€” CONNECT FLOW  (source: app/bot/connect_hiring_team.py â†’ _click_connect)
 # ==============================================================================
 
 # Direct "Connect" button variants (scoped under PROFILE_TOP_CARD)
@@ -300,7 +300,7 @@ MENU_CONNECT_BUTTON = [
 ]
 
 # ==============================================================================
-# PROFILE PAGE — SEND INVITATION  (source: app/bot/connect_hiring_team.py → _send_connection_invite)
+# PROFILE PAGE â€” SEND INVITATION  (source: app/bot/connect_hiring_team.py â†’ _send_connection_invite)
 # ==============================================================================
 
 # "Add a note" button on the connection invite modal
@@ -350,3 +350,12 @@ JS_SIDEBAR_EXCLUSION = ["aside", ".right-rail", ".scaffold-layout__aside"]
 # Filters out messaging overlay elements
 JS_SEND_INVITE_CANDIDATES = ["button", "[role=\"button\"]"]
 JS_SEND_INVITE_EXCLUSION = [".msg-overlay-conversation-bubble", "aside[class*=\"msg-\"]"]
+
+# Easy Apply section selectors shared by graph nodes.
+APPLICATION_DIALOG = "[role='dialog']:visible"
+APPLICATION_SECTION_CONTAINER = "xpath=ancestor::div[.//input or .//select or .//textarea][1]"
+RESUME_SELECTION_CONTAINER = "xpath=ancestor::div[.//input[@type='radio']][1]"
+SELECTED_RESUME = "input[type='radio']:checked"
+APPLICATION_CONTROLS = "input:not([type=hidden]):not([type=file]), select, textarea"
+SECTION_HEADINGS = {"contact_info": "Contact info", "resume": "Resume",
+                    "additional_questions": "Additional Questions", "work_experience": "Work experience"}

@@ -43,3 +43,5 @@ uuid_utils==0.14.1
 websockets==17.4
 xxhash==3.7.0
 zstandard==0.25.0
+
+pypdf==7.1.0

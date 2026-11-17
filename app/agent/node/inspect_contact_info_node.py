@@ -1,7 +1,7 @@
 import logging
 
 from app.agent.state import ApplicationState
-from app.config.selectors import CONTACT_INFO_HEADER
+from app.config.selectors import CONTACT_INFO_HEADER, APPLICATION_SECTION_CONTAINER
 from app.config.session_manager import browser_manager
 from app.utils.locator import get_first_available_locator
 
@@ -15,7 +15,7 @@ async def inspect_contact_info_node(state: ApplicationState) -> dict[str, object
         header = await get_first_available_locator(page, CONTACT_INFO_HEADER)
         if header is None:
             raise RuntimeError("Contact information section was not found.")
-        section = header.locator("xpath=ancestor::div[.//input or .//select or .//textarea][1]")
+        section = header.locator(APPLICATION_SECTION_CONTAINER)
         controls = section.locator("input:not([type=hidden]), select, textarea")
         fields = []
         for index in range(await controls.count()):

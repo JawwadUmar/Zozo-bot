@@ -5,18 +5,11 @@ from app.agent.state import ApplicationState
 
 logger = logging.getLogger(__name__)
 
-# Exact visible headings avoid matching question text or a resume mentioned in a question.
-SECTION_HEADINGS = {
-    "contact_info": "Contact info",
-    "resume": "Resume",
-    "additional_questions": "Additional Questions",
-    "work_experience": "Work experience",
-}
-
+from app.config.selectors import SECTION_HEADINGS, APPLICATION_DIALOG
 
 async def detect_application_section_node(state: ApplicationState) -> dict:
     page = browser_manager.get_page(state.get("session_id", ""))
-    dialog = page.locator("[role='dialog']:visible").first
+    dialog = page.locator(APPLICATION_DIALOG).first
     root = dialog if await dialog.count() else page
     for section, heading in SECTION_HEADINGS.items():
         locator = root.get_by_text(heading, exact=True).first
