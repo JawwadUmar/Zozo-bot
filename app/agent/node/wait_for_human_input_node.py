@@ -12,8 +12,9 @@ async def wait_for_human_input_node(state: ApplicationState) -> dict[str, object
     else:
         print(f"Workflow completed its current task ({state.get('action_status', 'finished')}).", flush=True)
     try:
-        await asyncio.to_thread(input, "Inspect the browser, then press Enter to finish the workflow: ")
+        choice = await asyncio.to_thread(input, "Inspect the browser, then press Enter to resume or type q to exit: ")
     except EOFError:
         print("Terminal input is unavailable; waiting for confirmation.", flush=True)
         await asyncio.Event().wait()
-    return {}
+    return {"human_action": "exit" if choice.strip().lower() in ("q", "quit", "exit") else "resume",
+            "failed_node": None, "error": None}

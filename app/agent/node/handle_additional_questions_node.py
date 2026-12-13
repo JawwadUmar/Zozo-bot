@@ -1,4 +1,5 @@
 import json
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 from app.config.session_manager import browser_manager
 
 
@@ -20,11 +21,20 @@ async def handle_additional_questions_node(state):
         if choice_controls:
             if not chosen or (choice_controls[0]["type"] == "radio" and len(chosen) != 1):
                 raise RuntimeError(f"Invalid selection count for {question['question']}")
+            if not set(chosen).issubset({c["id"] for c in choice_controls if not c["disabled"]}):
+                raise RuntimeError(f"Invalid choice for {question['question']}")
             for c, loc in zip(controls, locators):
                 if c["id"] in chosen:
                     if c["disabled"] or not await loc.is_enabled():
                         raise RuntimeError("Selected option is disabled.")
-                    await loc.check()
+                    try:
+                        await loc.check(timeout=3000)
+                    except PlaywrightTimeoutError:
+                        # LinkedIn can visually hide the native input while its label remains clickable.
+                        label = page.locator(f'label[for={json.dumps(c["id"])}]')
+                        await label.click(timeout=3000)
+                    if not await loc.is_checked():
+                        raise RuntimeError(f"Could not select an answer for {question['question']}")
             continue
         for c, loc in zip(controls, locators):
             if c["disabled"] or (await loc.input_value()).strip():

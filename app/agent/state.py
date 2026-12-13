@@ -40,6 +40,7 @@ class ApplicationState(TypedDict):
     resume_context: str
     answer_system_prompt: str
     generated_answers: list[dict[str, Any]]
+    review_details: dict[str, Any]
     application_answers: dict
 
     # Recovery
@@ -51,3 +52,5 @@ class ApplicationState(TypedDict):
     application_status: str
     error: Optional[str]
     failed_node: Optional[str]
+    human_action: str
+    resume_from_checkpoint: bool

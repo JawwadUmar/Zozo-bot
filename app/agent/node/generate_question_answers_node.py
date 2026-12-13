@@ -7,7 +7,6 @@ from app.agent.llm import llm
 class QuestionAnswer(BaseModel):
     text: str = Field(default="", description="Text answer for a free text input")
     selected_option_ids: list[str] = Field(default_factory=list, description="Exact IDs of selected options")
-    unresolved: bool = Field(default=False, description="True when no honest answer can be inferred")
 
 
 async def generate_question_answers_node(state):
@@ -29,8 +28,6 @@ async def generate_question_answers_node(state):
             options.extend({"id": o["id"], "label": o["label"]} for o in c["options"] if not o["disabled"])
         payload = {"resume": state.get("resume_context", ""), "question": question["question"], "controls": controls, "available_options": options, "previous_answers": history}
         response = await model.ainvoke([SystemMessage(content=state["answer_system_prompt"]), HumanMessage(content=json.dumps(payload, ensure_ascii=False))])
-        if response.unresolved:
-            raise RuntimeError(f"Cannot determine an accurate answer for: {question['question']}")
         valid = {o["id"] for o in options}
         if any(option not in valid for option in response.selected_option_ids):
             raise RuntimeError(f"LLM returned an invalid option for: {question['question']}")

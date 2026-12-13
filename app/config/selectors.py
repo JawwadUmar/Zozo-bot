@@ -93,7 +93,7 @@ SUBMIT_APPLICATION_BUTTON = ["footer button:has-text('Submit application'):visib
 
 # "Follow company" checkbox and its label
 # Used in: clickSubmitButton
-FOLLOW_COMPANY_CHECKBOX = ["input#follow-company-checkbox"]
+FOLLOW_COMPANY_CHECKBOX = ["input#follow-company-checkbox", "input[type='checkbox'][aria-label^='Follow ' i]"]
 FOLLOW_COMPANY_LABEL = ["label[for='follow-company-checkbox']"]
 
 # ==============================================================================
@@ -357,5 +357,9 @@ APPLICATION_SECTION_CONTAINER = "xpath=ancestor::div[.//input or .//select or ./
 RESUME_SELECTION_CONTAINER = "xpath=ancestor::div[.//input[@type='radio']][1]"
 SELECTED_RESUME = "input[type='radio']:checked"
 APPLICATION_CONTROLS = "input:not([type=hidden]):not([type=file]), select, textarea"
+REVIEW_SUBMIT_BUTTON = ["footer button:has-text('Submit application'):visible", "footer button[aria-label='Submit application']:visible"]
+REVIEW_EDIT_BUTTONS = "button[aria-label^='Edit ' i]"
+APPLICATION_VALIDATION_ERRORS = "[aria-invalid='true']:visible, [role='alert']:visible"
+APPLICATION_READY_INDICATORS = ["[role='dialog']:visible footer button:visible", "footer button:has-text('Submit application'):visible"] + CONTACT_INFO_HEADER + RESUME_SECTION_TEXT + ADDITIONAL_QUESTIONS_HEADER + WORK_EXPERIENCE_HEADER
 SECTION_HEADINGS = {"contact_info": "Contact info", "resume": "Resume",
                     "additional_questions": "Additional Questions", "work_experience": "Work experience"}

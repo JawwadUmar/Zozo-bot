@@ -1,7 +1,8 @@
 import logging
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from app.agent.state import ApplicationState
-from app.config.selectors import CONTACT_INFO_HEADER, EASY_APPLY_BUTTON
+from app.config.selectors import APPLICATION_READY_INDICATORS, EASY_APPLY_BUTTON
 from app.config.session_manager import browser_manager
 from app.utils.locator import get_first_available_locator
 
@@ -9,19 +10,25 @@ logger = logging.getLogger(__name__)
 
 
 async def click_easy_apply_node(state: ApplicationState) -> dict[str, object]:
-    """Open Easy Apply and wait for its contact information section."""
+    """Open Easy Apply and wait for an application section to appear."""
     try:
         page = browser_manager.get_page(state.get("session_id", ""))
-        button = await get_first_available_locator(page, EASY_APPLY_BUTTON, timeout=15000)
-        if button is None:
-            raise RuntimeError("Easy Apply button was not found.")
+        button = page.locator(", ".join(EASY_APPLY_BUTTON)).first
+        try:
+            await button.wait_for(state="visible", timeout=15000)
+        except PlaywrightTimeoutError:
+            job = dict(state.get("current_job", {}))
+            job["application_status"] = "easy_apply_unavailable"
+            logger.info("Easy Apply is unavailable; moving to the next job")
+            return {"current_job": job, "action_status": "easy_apply_unavailable",
+                    "application_status": "skipped", "current_form_step": None, "error": None}
         await button.click()
-        header = await get_first_available_locator(page, CONTACT_INFO_HEADER, timeout=15000)
-        if header is None:
-            raise RuntimeError("Contact information section did not load.")
-        logger.info("Easy Apply contact information loaded")
+        form = await get_first_available_locator(page, APPLICATION_READY_INDICATORS, timeout=15000)
+        if form is None:
+            raise RuntimeError("Easy Apply form did not load.")
+        logger.info("Easy Apply form loaded")
         return {"action_status": "easy_apply_opened", "application_status": "in_progress",
-                "current_form_step": "contact_info", "contact_info_fields": [], "error": None}
+                "current_form_step": None, "contact_info_fields": [], "error": None}
     except Exception as exc:
         logger.warning("Could not open Easy Apply: %s", exc)
         return {"action_status": "easy_apply_failed", "application_status": "failed",
