@@ -112,7 +112,7 @@ connect("fill_contact_info_node", lambda s: "next", {"next": "click_next_node"})
 connect("click_next_node", lambda s: "detect", {"detect": "detect_application_section_node"})
 connect("detect_application_section_node", lambda s: s.get("current_form_step", "other"),
         {"resume": "handle_resume_section_node", "additional_questions": "inspect_additional_questions_node",
-         "work_experience": "handle_work_experience_node", "contact_info": "inspect_contact_info_node", "review_application": "review_application_node", "other": "wait_for_human_input_node"})
+         "work_experience": "handle_work_experience_node", "contact_info": "inspect_contact_info_node", "review_application": "review_application_node", "other": "click_next_node"})
 connect("review_application_node", lambda s: "checkpoint", {})
 connect("handle_resume_section_node", lambda s: "next", {"next": "click_next_node"})
 connect("inspect_additional_questions_node", lambda s: "generate", {"generate": "generate_question_answers_node"})
