@@ -92,9 +92,16 @@ NEXT_OR_REVIEW_BUTTON = NEXT_STEP_BUTTON + REVIEW_APPLICATION_BUTTON
 SUBMIT_APPLICATION_BUTTON = ["footer button:has-text('Submit application'):visible", "button[aria-label='Submit application']:visible"]
 
 # "Follow company" checkbox and its label
-# Used in: clickSubmitButton
-FOLLOW_COMPANY_CHECKBOX = ["input#follow-company-checkbox", "input[type='checkbox'][aria-label^='Follow ' i]"]
-FOLLOW_COMPANY_LABEL = ["label[for='follow-company-checkbox']"]
+# Used in: clickSubmitButton, review_application_node
+FOLLOW_COMPANY_CHECKBOX = [
+    "input#follow-company-checkbox",
+    "input[type='checkbox'][aria-label^='Follow ' i]",
+    "xpath=.//input[@type='checkbox' and ancestor::div[3]//p[starts-with(normalize-space(.), 'Follow ')]]",
+]
+FOLLOW_COMPANY_LABEL = [
+    "label[for='follow-company-checkbox']",
+    "div:has(> input[type='checkbox'][aria-label^='Follow ' i]) > label[for]",
+]
 
 # ==============================================================================
 # DAILY SUBMISSION LIMIT  (source: app/bot/daily_limit.py)
