@@ -28,7 +28,7 @@ async def click_easy_apply_node(state: ApplicationState) -> dict[str, object]:
             raise RuntimeError("Easy Apply form did not load.")
         logger.info("Easy Apply form loaded")
         return {"action_status": "easy_apply_opened", "application_status": "in_progress",
-                "current_form_step": None, "contact_info_fields": [], "error": None}
+                "current_form_step": None, "contact_info_fields": [], "rejected_question_answers": {}, "error": None}
     except Exception as exc:
         logger.warning("Could not open Easy Apply: %s", exc)
         return {"action_status": "easy_apply_failed", "application_status": "failed",

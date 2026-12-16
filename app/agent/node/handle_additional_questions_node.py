@@ -6,6 +6,7 @@ from app.config.selectors import ADDITIONAL_QUESTION_CONTROLS
 from app.config.session_manager import browser_manager
 from app.utils.additional_questions import (
     TEXT_INPUT_TYPES,
+    generate_retry_candidates,
     infer_expected_input_type,
     question_is_answered,
     validate_text_answer,
@@ -86,6 +87,18 @@ def _chosen_ids(answer, question):
     return chosen
 
 
+async def _fill_and_validate(page, question, control, locator, value):
+    await locator.fill(value, timeout=CONTROL_TIMEOUT)
+    _, live, live_locator = await _resolve_control(page, question, control)
+    if live["value"] == value:
+        try:
+            await live_locator.evaluate("el => el.blur()")
+            _, live, _ = await _resolve_control(page, question, control)
+        except Exception:
+            pass
+    return live
+
+
 async def _fill_question(page, question, answer):
     _, questions = await read_additional_questions(page)
     current = _match_question(question, questions)
@@ -136,8 +149,14 @@ async def _fill_question(page, question, answer):
             ok, reason = validate_text_answer(expected_type, text, required=current["required"])
             if not ok:
                 raise RuntimeError(f"Invalid {expected_type} answer for '{question['question']}': {reason}")
-            await locator.fill(text, timeout=CONTROL_TIMEOUT)
-            _, live, _ = await _resolve_control(page, question, control)
+            live = await _fill_and_validate(page, question, control, locator, text)
+            if live["value"] == text and not live["valid"]:
+                for candidate in generate_retry_candidates(text, expected_type):
+                    _, _, retry_locator = await _resolve_control(page, question, control)
+                    live = await _fill_and_validate(page, question, control, retry_locator, candidate)
+                    if live["value"] == candidate and live["valid"]:
+                        text = candidate
+                        break
             if live["value"] != text or not live["valid"]:
                 raise RuntimeError(f"Answer does not meet the field's constraints: {question['question']}")
         else:

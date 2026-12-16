@@ -25,19 +25,18 @@ _DECIMAL_ALLOWED_RE = re.compile(
     r"package|percentage)\b|e\.g\.\s*\d+\.\d+"
 )
 _INTEGER_CUE_RE = re.compile(
+    r"(?:^\s*experience\b|"
     r"\b(?:whole\s+number|integer(?:\s+only)?|"
     r"how\s+many\s+years|years\s+of\b[\w\s,/+-]*\bexperience|total\s+years|"
+    r"(?:total|relevant|overall|work|engineering|industry)\s+experience|"
     r"number\s+of\s+(?:years|months|days|weeks)|how\s+many\s+(?:months|days|weeks)|"
     r"enter\s+0\s+if|"
-    r"scale\s+of\s+1\s*(?:to|-)\s*\d+|rate\s+(?:yourself|your\s+[\w\s]+)\s*(?:\(|from\s+)?1\s*(?:to|-)\s*\d+)\b"
+    r"scale\s+of\s+1\s*(?:to|-)\s*\d+|rate\s+(?:yourself|your\s+[\w\s]+)\s*(?:\(|from\s+)?1\s*(?:to|-)\s*\d+)\b)"
 )
-_NOTICE_INT_RE = re.compile(
-    r"\bnotice\s+period\b.*\b(?:in\s+(?:days|months|weeks)|enter\s+0)\b|"
-    r"\b(?:in\s+(?:days|months|weeks))\b.*\bnotice\s+period\b"
-)
+_NOTICE_INT_RE = re.compile(r"\bnotice\s+period\b")
 _NUMBER_CUE_RE = re.compile(
     r"\b(?:enter\s+numbers?\s+only|numbers?\s+only|numeric(?:\s+only)?|digits?\s+only|"
-    r"ctc|lpa|cgpa|gpa)\b|e\.g\.\s*\d+(?:\.\d+)?"
+    r"ctc|lpa|salary|compensation|package|hourly\s*rate|cgpa|gpa)\b|e\.g\.\s*\d+(?:\.\d+)?"
 )
 
 
@@ -102,6 +101,51 @@ def validate_text_answer(expected_type, text, required=True):
         if not re.fullmatch(r"\d+(?:\.\d+)?", stripped):
             return False, "Expected a numeric value (e.g. '6.5' or '8') without currency symbols, commas, units, or words."
     return True, None
+
+
+def generate_retry_candidates(value, expected_type=None):
+    """Build ordered fallback values using alternate data types when a form rejects value."""
+    if not isinstance(value, str):
+        return []
+    original = value.strip()
+    if not original:
+        return []
+
+    candidates = []
+
+    def add(candidate):
+        if candidate and candidate != original and candidate not in candidates:
+            candidates.append(candidate)
+
+    cleaned = re.sub(r"[,$₹€£]", "", original)
+    num_match = re.search(r"\d+(?:\.\d+)?", cleaned)
+    if num_match:
+        num_str = num_match.group(0)
+        if "." in num_str:
+            num_val = float(num_str)
+            int_round = str(round(num_val))
+            int_trunc = str(int(num_val))
+            if expected_type == "integer":
+                add(int_round)
+                add(int_trunc)
+                add(num_str)
+            else:
+                add(num_str)
+                add(int_round)
+                add(int_trunc)
+        else:
+            add(num_str)
+            if expected_type != "integer" and num_str == "0":
+                add("1")
+    elif original.lower() in {"immediate", "immediately", "asap", "ready", "now", "none"}:
+        add("0")
+        add("30")
+    elif original.lower() in {"yes", "true"}:
+        add("1")
+    elif original.lower() in {"no", "false"}:
+        add("0")
+
+    return candidates
 
 
 def question_is_answered(question):

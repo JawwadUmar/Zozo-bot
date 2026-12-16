@@ -82,9 +82,12 @@ async def read_additional_questions(page):
             const id = el.id || 'zozo-control-' + index;
             const describedByIds = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
             const describedByText = text(describedByIds.map(descId => document.getElementById(descId)?.textContent).filter(Boolean).join(' '));
+            const errorPattern = /\b(?:invalid(?:\s+input)?|please\s+enter\s+a\s+valid|enter\s+a\s+valid|enter\s+a\s+whole\s+number|is\s+required)\b/i;
             const alertError = wrapper ? [...wrapper.querySelectorAll('[role="alert"]')].some(alert => text(alert.textContent)) : false;
-            const describedError = /\b(?:invalid(?:\s+input)?|please\s+enter\s+a\s+valid|enter\s+a\s+valid|is\s+required)\b/i.test(describedByText);
-            const valid = (el.validity?.valid ?? true) && el.getAttribute('aria-invalid') !== 'true' && !alertError && !describedError;
+            const helperEls = wrapper ? [...wrapper.querySelectorAll('[data-testid="text-input-helper-text"], .artdeco-inline-feedback, .fb-dash-form-element__error-field')] : [];
+            const helperError = helperEls.some(node => errorPattern.test(text(node.textContent)));
+            const describedError = errorPattern.test(describedByText);
+            const valid = (el.validity?.valid ?? true) && el.getAttribute('aria-invalid') !== 'true' && !alertError && !helperError && !describedError;
             const constraints = Object.fromEntries(['min', 'max', 'step', 'pattern', 'maxlength'].filter(a => el.hasAttribute(a))
                 .map(a => [a, el.getAttribute(a)]));
             const charLimit = describedByText.match(/\b\d+\s+of\s+(\d+)\s+characters?\b/i);

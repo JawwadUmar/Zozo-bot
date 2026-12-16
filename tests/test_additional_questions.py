@@ -347,6 +347,92 @@ class AdditionalQuestionsTests(unittest.IsolatedAsyncioTestCase):
                     "answer_system_prompt": "Answer.",
                 })
 
+    async def test_plain_notice_period_and_ctc_labels_and_multi_type_retries(self):
+        with patch.dict("sys.modules", {"app.agent.llm": SimpleNamespace(llm=None)}):
+            generator = importlib.import_module("app.agent.node.generate_question_answers_node")
+        # 1. Plain labels without "(in days)" or "Enter numbers only" still infer integer/number.
+        questions = await self.inspect('''
+            <label for="cur">Current CTC*</label><input id="cur" type="text" required>
+            <label for="exp">Expected CTC*</label><input id="exp" type="text" required>
+            <label for="np">Notice period*</label><input id="np" type="text" required>''')
+        self.assertEqual([q["controls"][0]["expected_type"] for q in questions], ["number", "number", "integer"])
+
+        # 2. If LinkedIn already shows "Invalid input" for "30 days", generator retries as "30" and handler fills it.
+        await self.page.set_content('''
+            <div><p>Additional Questions</p>
+              <div componentkey="easyApplyFieldFocus_np">
+                <p>Notice period*</p>
+                <input id="np" aria-label="Notice period" aria-describedby="np-info" type="text" value="30 days" required>
+                <div id="np-info" data-testid="text-input-helper-text"><p>Invalid input</p></div>
+              </div>
+              <div componentkey="easyApplyFieldFocus_avail">
+                <p>Availability window*</p>
+                <input id="avail" aria-label="Availability window" aria-describedby="avail-info" type="text" required>
+                <div id="avail-info" data-testid="text-input-helper-text"></div>
+              </div>
+            </div>''')
+        await self.page.evaluate("""() => {
+            const np = document.getElementById('np');
+            const npInfo = document.getElementById('np-info');
+            np.addEventListener('input', () => {
+                npInfo.innerHTML = /^\\d+$/.test(np.value) ? '' : '<p>Invalid input</p>';
+            });
+            const avail = document.getElementById('avail');
+            const availInfo = document.getElementById('avail-info');
+            avail.addEventListener('blur', () => {
+                availInfo.innerHTML = /^\\d+$/.test(avail.value) ? '' : '<p>Invalid input</p>';
+            });
+        }""")
+        inspected = (await inspect_additional_questions_node({}))["additional_questions"]
+        self.assertFalse(inspected[0]["controls"][0]["valid"])
+        model = Mock()
+        model.ainvoke = AsyncMock(return_value=generator.QuestionAnswer(text="15 days"))
+        fake_llm = Mock()
+        fake_llm.with_structured_output.return_value = model
+        with patch.object(generator, "llm", fake_llm):
+            gen_result = await generator.generate_question_answers_node({
+                "additional_questions": inspected,
+                "answer_system_prompt": "Answer.",
+                "application_answers": {inspected[0]["question"]: {"text": "30 days", "options": []}},
+            })
+        self.assertEqual(gen_result["generated_answers"][0]["text"], "30")
+        self.assertIn("30 days", gen_result["rejected_question_answers"][inspected[0]["question"]])
+        # Notice period uses deterministic "30"; Availability gets "15 days" then handler retries -> "15".
+        self.assertEqual(model.ainvoke.await_count, 1)
+        await self.handle(inspected, gen_result["generated_answers"])
+        self.assertEqual(await self.page.locator("#np").input_value(), "30")
+        self.assertEqual(await self.page.locator("#avail").input_value(), "15")
+
+    async def test_generator_falls_back_when_structured_output_method_fails(self):
+        with patch.dict("sys.modules", {"app.agent.llm": SimpleNamespace(llm=None)}):
+            generator = importlib.import_module("app.agent.node.generate_question_answers_node")
+        questions = await self.inspect('<label for="np">Notice period*</label><input id="np" type="text" required>')
+
+        json_schema_model = Mock()
+        json_schema_model.ainvoke = AsyncMock(side_effect=RuntimeError("tool_use_failed"))
+        json_mode_model = Mock()
+        json_mode_model.ainvoke = AsyncMock(return_value={"text": "30", "selected_option_ids": []})
+
+        def fake_with_structured_output(schema, method="function_calling"):
+            if method == "json_schema":
+                return json_schema_model
+            if method == "json_mode":
+                return json_mode_model
+            raise AssertionError(f"Unexpected method: {method}")
+
+        fake_llm = Mock()
+        fake_llm.with_structured_output.side_effect = fake_with_structured_output
+        with patch.object(generator, "llm", fake_llm):
+            result = await generator.generate_question_answers_node({
+                "additional_questions": questions,
+                "answer_system_prompt": "Answer.",
+            })
+        self.assertEqual(result["generated_answers"][0]["text"], "30")
+        self.assertEqual(json_schema_model.ainvoke.await_count, 1)
+        self.assertEqual(json_mode_model.ainvoke.await_count, 1)
+        sys_msg = json_mode_model.ainvoke.call_args.args[0][0].content
+        self.assertIn("JSON", sys_msg)
+
 
 if __name__ == "__main__":
     unittest.main()
