@@ -265,6 +265,88 @@ class AdditionalQuestionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(result["generated_answers"][0])
         await self.handle(questions, result["generated_answers"])
 
+    async def test_data_html_infers_expected_types_and_flags_invalid_unknown_values(self):
+        html_path = Path(__file__).resolve().parent.parent / "data" / "additional_question_section.html"
+        questions = await self.inspect(html_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(questions), 4)
+        self.assertEqual(
+            [q["controls"][0]["expected_type"] for q in questions],
+            ["integer", "number", "number", "integer"],
+        )
+        self.assertEqual([q["controls"][0]["valid"] for q in questions], [True, False, False, True])
+        self.assertEqual([question_is_answered(q) for q in questions], [True, False, False, True])
+        self.assertEqual(questions[0]["controls"][0]["constraints"].get("maxlength"), "20")
+
+    async def test_numeric_and_integer_validation_rejects_unknown_and_wrong_formats(self):
+        questions = await self.inspect('''
+            <label for="exp">How many years of Engineering experience do you currently have?*</label>
+            <input id="exp" type="text" required>
+            <label for="ctc">What is your current CTC (in LPA)? Enter numbers only, e.g. 6.5*</label>
+            <input id="ctc" type="text" required>
+            <label for="notice">What is your notice period (in days)? Enter 0 if you can join immediately*</label>
+            <input id="notice" type="text" required>
+            <label for="why">Why do you want to work here?*</label>
+            <input id="why" type="text" required>''')
+        self.assertEqual(
+            [q["controls"][0]["expected_type"] for q in questions],
+            ["integer", "number", "integer", "text"],
+        )
+        with self.assertRaisesRegex(RuntimeError, "Invalid integer answer"):
+            await self.handle([questions[0]], [answer(text="2.5")])
+        with self.assertRaisesRegex(RuntimeError, "Invalid integer answer"):
+            await self.handle([questions[0]], [answer(text="2 years")])
+        with self.assertRaisesRegex(RuntimeError, "Invalid number answer"):
+            await self.handle([questions[1]], [answer(text="unknown")])
+        with self.assertRaisesRegex(RuntimeError, "Invalid number answer"):
+            await self.handle([questions[1]], [answer(text="6.5 LPA")])
+        with self.assertRaisesRegex(RuntimeError, "Invalid text answer"):
+            await self.handle([questions[3]], [answer(text="unknown")])
+        await self.handle(questions, [answer(text="2"), answer(text="6.5"), answer(text="30"), answer(text="Great engineering team")])
+        self.assertEqual(await self.page.locator("#exp").input_value(), "2")
+        self.assertEqual(await self.page.locator("#ctc").input_value(), "6.5")
+        self.assertEqual(await self.page.locator("#notice").input_value(), "30")
+
+    async def test_generator_retries_and_rejects_placeholder_or_non_integer_answers(self):
+        with patch.dict("sys.modules", {"app.agent.llm": SimpleNamespace(llm=None)}):
+            generator = importlib.import_module("app.agent.node.generate_question_answers_node")
+        questions = await self.inspect('''
+            <label for="exp">How many years of Engineering experience do you currently have?*</label>
+            <input id="exp" type="text" required>
+            <label for="ctc">What is your current CTC (in LPA)? Enter numbers only, e.g. 6.5*</label>
+            <input id="ctc" type="text" required>''')
+        model = Mock()
+        model.ainvoke = AsyncMock(side_effect=[
+            generator.QuestionAnswer(text="2.5"),
+            generator.QuestionAnswer(text="2"),
+            generator.QuestionAnswer(text="unknown"),
+            generator.QuestionAnswer(text="6.5"),
+        ])
+        fake_llm = Mock()
+        fake_llm.with_structured_output.return_value = model
+        with patch.object(generator, "llm", fake_llm):
+            result = await generator.generate_question_answers_node({
+                "additional_questions": questions,
+                "answer_system_prompt": Path(__file__).resolve().parent.parent.joinpath("data", "system_prompt.md").read_text(encoding="utf-8"),
+            })
+        self.assertEqual(model.ainvoke.await_count, 4)
+        self.assertEqual([a["text"] for a in result["generated_answers"]], ["2", "6.5"])
+        await self.handle(questions, result["generated_answers"])
+        self.assertEqual(await self.page.locator("#exp").input_value(), "2")
+        self.assertEqual(await self.page.locator("#ctc").input_value(), "6.5")
+
+        bad_model = Mock()
+        bad_model.ainvoke = AsyncMock(side_effect=[
+            generator.QuestionAnswer(text="unknown"),
+            generator.QuestionAnswer(text="unknown"),
+        ])
+        fake_llm.with_structured_output.return_value = bad_model
+        with patch.object(generator, "llm", fake_llm):
+            with self.assertRaisesRegex(RuntimeError, "invalid answer"):
+                await generator.generate_question_answers_node({
+                    "additional_questions": [questions[0]],
+                    "answer_system_prompt": "Answer.",
+                })
+
 
 if __name__ == "__main__":
     unittest.main()

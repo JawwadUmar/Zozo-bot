@@ -4,7 +4,12 @@ import logging
 from app.agent.node.inspect_additional_questions_node import CONTROL_TIMEOUT, read_additional_questions
 from app.config.selectors import ADDITIONAL_QUESTION_CONTROLS
 from app.config.session_manager import browser_manager
-from app.utils.additional_questions import TEXT_INPUT_TYPES, question_is_answered
+from app.utils.additional_questions import (
+    TEXT_INPUT_TYPES,
+    infer_expected_input_type,
+    question_is_answered,
+    validate_text_answer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +132,10 @@ async def _fill_question(page, question, answer):
             text = answer.get("text", "")
             if not isinstance(text, str) or chosen or (not text.strip() and current["required"]):
                 raise RuntimeError(f"Invalid text answer for: {question['question']}")
+            expected_type = live.get("expected_type") or infer_expected_input_type(question["question"], live)
+            ok, reason = validate_text_answer(expected_type, text, required=current["required"])
+            if not ok:
+                raise RuntimeError(f"Invalid {expected_type} answer for '{question['question']}': {reason}")
             await locator.fill(text, timeout=CONTROL_TIMEOUT)
             _, live, _ = await _resolve_control(page, question, control)
             if live["value"] != text or not live["valid"]:

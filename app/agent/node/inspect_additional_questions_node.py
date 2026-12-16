@@ -5,6 +5,7 @@ from app.config.selectors import (
     ADDITIONAL_QUESTION_CONTROLS, APPLICATION_DIALOG,
     APPLICATION_SECTION_CONTAINER, SECTION_HEADINGS,
 )
+from app.utils.additional_questions import TEXT_INPUT_TYPES, infer_expected_input_type
 
 logger = logging.getLogger(__name__)
 CONTROL_TIMEOUT = 3000
@@ -79,13 +80,24 @@ async def read_additional_questions(page):
             const required = el.required || el.getAttribute('aria-required') === 'true';
             group.required ||= required;
             const id = el.id || 'zozo-control-' + index;
+            const describedByIds = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+            const describedByText = text(describedByIds.map(descId => document.getElementById(descId)?.textContent).filter(Boolean).join(' '));
+            const alertError = wrapper ? [...wrapper.querySelectorAll('[role="alert"]')].some(alert => text(alert.textContent)) : false;
+            const describedError = /\b(?:invalid(?:\s+input)?|please\s+enter\s+a\s+valid|enter\s+a\s+valid|is\s+required)\b/i.test(describedByText);
+            const valid = (el.validity?.valid ?? true) && el.getAttribute('aria-invalid') !== 'true' && !alertError && !describedError;
+            const constraints = Object.fromEntries(['min', 'max', 'step', 'pattern', 'maxlength'].filter(a => el.hasAttribute(a))
+                .map(a => [a, el.getAttribute(a)]));
+            const charLimit = describedByText.match(/\b\d+\s+of\s+(\d+)\s+characters?\b/i);
+            if (!constraints.maxlength && charLimit) constraints.maxlength = charLimit[1];
             group.controls.push({id, dom_id: el.id, index, name: el.name || '', tag: el.tagName.toLowerCase(),
                 type: el.type, value: el.value, checked: el.checked || false,
                 disabled: el.matches(':disabled') || el.readOnly || el.getAttribute('aria-disabled') === 'true',
-                required, valid: el.validity?.valid ?? true,
+                required, valid,
+                placeholder: el.getAttribute('placeholder') || '',
+                inputmode: el.getAttribute('inputmode') || '',
+                helper_text: describedByText,
                 label: choice ? optionLabel(el, fieldset) : labelText(el),
-                constraints: Object.fromEntries(['min', 'max', 'step', 'pattern', 'maxlength'].filter(a => el.hasAttribute(a))
-                    .map(a => [a, el.getAttribute(a)])),
+                constraints,
                 options: el.tagName === 'SELECT' ? [...el.options].map((o, i) => ({
                     id: id + ':' + i, index: i, label: text(o.text), value: o.value, selected: o.selected,
                     disabled: o.disabled || o.parentElement.disabled === true || !o.value ||
@@ -98,6 +110,10 @@ async def read_additional_questions(page):
     if not questions or any(not q["question"] or any(c["type"] in ("radio", "checkbox") and not c["label"]
             for c in q["controls"]) for q in questions):
         raise RuntimeError("Could not identify an additional question or its option labels safely.")
+    for question in questions:
+        for control in question["controls"]:
+            if control["type"] in TEXT_INPUT_TYPES:
+                control["expected_type"] = infer_expected_input_type(question["question"], control)
     return section, questions
 
 
