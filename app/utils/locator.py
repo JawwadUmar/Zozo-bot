@@ -140,3 +140,20 @@ async def get_first_available_locator(
         return target
     except Exception:
         return None
+
+
+async def get_locator_label(locator: "Locator", default: str = "button") -> str:
+    """Return a clean human-readable label for a Playwright Locator."""
+    try:
+        text = " ".join((await locator.inner_text()).split())
+        if text:
+            return text
+    except Exception:
+        pass
+    try:
+        aria_label = " ".join(((await locator.get_attribute("aria-label")) or "").split())
+        if aria_label:
+            return aria_label
+    except Exception:
+        pass
+    return default

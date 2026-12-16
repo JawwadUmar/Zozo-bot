@@ -49,6 +49,7 @@ async def fill_contact_info_node(state: ApplicationState) -> dict[str, object]:
                     option = page.locator("[role='listbox']:visible [role='option']:visible").first
                     await option.wait_for(state="visible", timeout=5000)
                     await option.click()
+                    logger.info("Clicked location option for '%s'", field["label"])
             field["value"] = await control.input_value()
             field["empty"] = not field["value"].strip()
             if field["empty"]:

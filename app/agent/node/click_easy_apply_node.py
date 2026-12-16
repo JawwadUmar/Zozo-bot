@@ -23,6 +23,7 @@ async def click_easy_apply_node(state: ApplicationState) -> dict[str, object]:
             return {"current_job": job, "action_status": "easy_apply_unavailable",
                     "application_status": "skipped", "current_form_step": None, "error": None}
         await button.click()
+        logger.info("Clicked Easy Apply")
         form = await get_first_available_locator(page, APPLICATION_READY_INDICATORS, timeout=15000)
         if form is None:
             raise RuntimeError("Easy Apply form did not load.")

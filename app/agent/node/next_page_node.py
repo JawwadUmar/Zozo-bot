@@ -1,3 +1,4 @@
+import logging
 from urllib.parse import parse_qs, urlparse
 
 from playwright.async_api import Page
@@ -10,6 +11,8 @@ from app.config.selectors import (
 )
 from app.config.session_manager import browser_manager
 from app.utils.human import human_delay
+
+logger = logging.getLogger(__name__)
 
 
 async def next_page_node(state: ApplicationState) -> dict[str, object]:
@@ -26,11 +29,13 @@ async def next_page_node(state: ApplicationState) -> dict[str, object]:
         page: Page = browser_manager.get_page(session_id)
         next_button = page.locator(JOB_NEXT_PAGE_BUTTON)
         if await next_button.count() == 0 or not await next_button.is_visible():
+            logger.info("Next page button not visible; pagination complete")
             return {
                 "has_next_page": False,
                 "action_status": "pagination_complete",
             }
         if not await next_button.is_enabled():
+            logger.info("Next page button is disabled; pagination complete")
             return {
                 "has_next_page": False,
                 "action_status": "pagination_complete",
@@ -50,6 +55,8 @@ async def next_page_node(state: ApplicationState) -> dict[str, object]:
         )
 
         await next_button.click()
+        current_page = state.get("current_page", 1)
+        logger.info("Clicked Next page (page %d -> %d)", current_page, current_page + 1)
         if old_page_test_id or old_first_card_key:
             await page.wait_for_function(
                 """({oldPageId, oldCardKey}) => {
@@ -88,6 +95,7 @@ async def next_page_node(state: ApplicationState) -> dict[str, object]:
             "error": None,
         }
     except Exception as exc:
+        logger.warning("Could not load the next results page: %s", exc)
         return {
             "has_next_page": False,
             "action_status": "pagination_failed",

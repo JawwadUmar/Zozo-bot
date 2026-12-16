@@ -1,3 +1,5 @@
+import logging
+
 from playwright.async_api import Page
 
 from app.agent.state import ApplicationState
@@ -11,6 +13,8 @@ from app.config.selectors import (
 from app.config.session_manager import browser_manager
 from app.utils.human import human_delay, human_typing
 from app.utils.locator import get_first_available_locator
+
+logger = logging.getLogger(__name__)
 
 
 async def handle_login(_state: ApplicationState) -> dict[str, object]:
@@ -30,6 +34,7 @@ async def handle_login(_state: ApplicationState) -> dict[str, object]:
 
         # A persisted LinkedIn session may redirect away from the login page.
         if "/feed" in page.url:
+            logger.info("Already logged in (session restored)")
             return {
                 "is_logged_in": True,
                 "action_status": "login_succeeded",
@@ -50,10 +55,12 @@ async def handle_login(_state: ApplicationState) -> dict[str, object]:
         await password.click()
         await human_typing(password, PASSWORD)
         await submit_button.click()
+        logger.info("Clicked Sign in")
 
         # Allow manual completion of a verification prompt in the visible browser.
         await page.wait_for_url(LOGIN_SUCCESS_URL_PATTERN[0], timeout=120_000)
         await human_delay(2, 4)
+        logger.info("Login succeeded")
 
         return {
             "is_logged_in": True,
@@ -61,6 +68,7 @@ async def handle_login(_state: ApplicationState) -> dict[str, object]:
             "error": None,
         }
     except Exception as exc:
+        logger.warning("Login failed or timed out: %s", exc)
         return {
             "is_logged_in": False,
             "action_status": "login_failed",

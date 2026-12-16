@@ -1,3 +1,4 @@
+import logging
 import re
 
 from playwright.async_api import Page
@@ -5,6 +6,8 @@ from playwright.async_api import Page
 from app.agent.state import ApplicationState
 from app.config.selectors import JOB_CARD_SELECTOR
 from app.config.session_manager import browser_manager
+
+logger = logging.getLogger(__name__)
 
 
 async def _first_text(locator) -> str:
@@ -74,6 +77,7 @@ async def extract_jobs_node(state: ApplicationState) -> dict[str, object]:
                 await _extract_card(card, page_number, index)
             )
 
+        logger.info("Extracted %d jobs on page %d", len(current_page_jobs), page_number)
         return {
             "jobs": [*state.get("jobs", []), *current_page_jobs],
             "current_page_jobs": current_page_jobs,
@@ -83,6 +87,7 @@ async def extract_jobs_node(state: ApplicationState) -> dict[str, object]:
             "error": None,
         }
     except Exception as exc:
+        logger.warning("Could not extract jobs from the current page: %s", exc)
         return {
             "current_page_jobs": [],
             "total_cards_on_page": 0,

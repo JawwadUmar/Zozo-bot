@@ -1,3 +1,4 @@
+import logging
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 from playwright.async_api import Page
@@ -7,6 +8,8 @@ from app.config.selectors import JOB_CARD_CONTAINER
 from app.config.session_manager import browser_manager
 from app.utils.human import human_delay
 from app.utils.locator import get_first_available_locator
+
+logger = logging.getLogger(__name__)
 
 
 def _validate_job_link(job_link: str) -> str:
@@ -54,7 +57,7 @@ async def load_jobs_page(state: ApplicationState) -> dict[str, object]:
 
         target_url = _url_for_page(job_link, start)
         page: Page = browser_manager.get_page(session_id)
-        print(f"Zozo: Opening {target_url}")
+        logger.info("Opening jobs URL: %s", target_url)
         await page.goto(target_url, wait_until="domcontentloaded", timeout=60_000)
         await human_delay(1, 2)
 
@@ -76,8 +79,8 @@ async def load_jobs_page(state: ApplicationState) -> dict[str, object]:
                         matched_selector = selector
                         break
 
-            print(f"First matching job-card selector: {matched_selector!r}")
-            print(f"Zozo: Found {total_cards} visible job cards on this page.")
+            logger.info("First matching job-card selector: %r", matched_selector)
+            logger.info("Found %d visible job cards on this page", total_cards)
 
         return {
             "is_search_page": is_search_page,
@@ -89,6 +92,7 @@ async def load_jobs_page(state: ApplicationState) -> dict[str, object]:
             "error": None,
         }
     except Exception as exc:
+        logger.warning("Could not load the provided job link: %s", exc)
         return {
             "action_status": "job_page_load_failed",
             "error": f"Could not load the provided job link: {exc}",

@@ -1,4 +1,8 @@
+import logging
+
 from app.agent.state import ApplicationState
+
+logger = logging.getLogger(__name__)
 
 
 def evaluate_job(*, title: str, location: str, posting_time: str) -> bool:
@@ -31,6 +35,7 @@ async def should_apply_node(state: ApplicationState) -> dict[str, object]:
         posting_time=str(job.get("posting_time", "")),
     )
     job["accepted"] = decision
+    logger.info("Evaluated job '%s': %s", job.get("title", ""), "apply" if decision else "skip")
 
     return {
         "current_job": job,

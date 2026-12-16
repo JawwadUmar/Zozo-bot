@@ -17,6 +17,7 @@ async def detect_application_section_node(state: ApplicationState) -> dict:
         dialog = page.locator(APPLICATION_DIALOG).first
         root = dialog if await dialog.count() else page
         if await get_first_available_locator(root, REVIEW_SUBMIT_BUTTON, timeout=250):
+            logger.info("Detected application section: review_application")
             return {"current_form_step": "review_application", "action_status": "section_detected", "error": None}
         for section, heading in SECTION_HEADINGS.items():
             locator = root.get_by_text(heading, exact=True).first

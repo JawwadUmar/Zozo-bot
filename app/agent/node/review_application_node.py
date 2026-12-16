@@ -30,6 +30,7 @@ async def _uncheck_follow_company(root) -> bool:
             if await label.count() == 1:
                 try:
                     await label.click(timeout=2000)
+                    logger.info("Clicked Follow Company checkbox to uncheck")
                 except Exception:
                     pass
         if await follow.is_checked():
@@ -37,6 +38,7 @@ async def _uncheck_follow_company(root) -> bool:
                 try:
                     await follow.uncheck(force=force, timeout=2000)
                     if not await follow.is_checked():
+                        logger.info("Unchecked Follow Company checkbox")
                         break
                 except Exception:
                     pass
@@ -74,6 +76,7 @@ async def review_application_node(state: ApplicationState) -> dict:
     if await root.locator(APPLICATION_VALIDATION_ERRORS).count():
         raise RuntimeError("The review page contains visible validation errors.")
     await submit.click()
+    logger.info("Clicked Submit application")
     job = dict(state.get("current_job", {}))
     if job:
         job["application_status"] = "submitted"

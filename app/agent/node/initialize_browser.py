@@ -1,9 +1,12 @@
+import logging
 from uuid import uuid4
 from playwright.async_api import async_playwright
 
 from app.config.config import USER_DATA_DIRECTORY
 from app.agent.state import ApplicationState
 from app.config.session_manager import browser_manager
+
+logger = logging.getLogger(__name__)
 
 
 async def initialize_browser(_state: ApplicationState) -> dict[str, str]:
@@ -31,6 +34,7 @@ async def initialize_browser(_state: ApplicationState) -> dict[str, str]:
             context=context,
             page=page
         )
+        logger.info("Initialized browser session %s", session_id)
 
         return {
             "session_id": session_id,

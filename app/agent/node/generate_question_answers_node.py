@@ -1,4 +1,5 @@
 import json
+import logging
 from pydantic import BaseModel, Field
 from langchain_core.messages import SystemMessage, HumanMessage
 from app.agent.llm import llm
@@ -8,6 +9,8 @@ from app.utils.additional_questions import (
     question_is_answered,
     validate_text_answer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class QuestionAnswer(BaseModel):
@@ -84,4 +87,5 @@ async def generate_question_answers_node(state):
                 raise RuntimeError(f"LLM returned an invalid answer for '{question['question']}': {error_reason}")
         generated.append(response.model_dump())
         history[question["question"]] = {"text": response.text, "options": [o["label"] for o in options if o["id"] in response.selected_option_ids]}
+    logger.info("Generated answers for %d additional questions", sum(1 for item in generated if item is not None))
     return {"generated_answers": generated, "application_answers": history, "action_status": "answers_generated", "error": None}

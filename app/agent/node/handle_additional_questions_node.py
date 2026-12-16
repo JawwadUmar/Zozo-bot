@@ -72,6 +72,7 @@ async def _set_choice(page, question, original, checked):
         # set_checked() verifies the old DOM node after clicking; React may already
         # have replaced it. We know a toggle is needed and verify the new node below.
         await locator.click(timeout=CONTROL_TIMEOUT)
+    logger.info("Clicked %s option '%s' for '%s'", current["type"], current["label"], question["question"])
     # Clicking can remount the input, so verify using a fresh semantic lookup.
     _, current, _ = await _resolve_control(page, question, original)
     if current["checked"] != checked:
@@ -125,6 +126,7 @@ async def _fill_question(page, question, answer):
                     raise RuntimeError(f"Dropdown option changed; inspect again: {question['question']}")
                 indices.append(matches[0]["index"])
             await locator.select_option(index=indices, timeout=CONTROL_TIMEOUT)
+            logger.info("Selected dropdown option(s) %s for '%s'", [o["label"] for o in options], question["question"])
             _, live, _ = await _resolve_control(page, question, control)
             if {o["index"] for o in live["options"] if o["selected"]} != set(indices):
                 raise RuntimeError(f"Could not select dropdown answer for: {question['question']}")
@@ -137,6 +139,7 @@ async def _fill_question(page, question, answer):
             if not ok:
                 raise RuntimeError(f"Invalid {expected_type} answer for '{question['question']}': {reason}")
             await locator.fill(text, timeout=CONTROL_TIMEOUT)
+            logger.info("Filled %s answer for '%s'", expected_type, question["question"])
             _, live, _ = await _resolve_control(page, question, control)
             if live["value"] != text or not live["valid"]:
                 raise RuntimeError(f"Answer does not meet the field's constraints: {question['question']}")

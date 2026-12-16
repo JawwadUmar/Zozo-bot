@@ -31,6 +31,25 @@ from pprint import pprint
 from app.config.session_manager import browser_manager
 
 
+logger = logging.getLogger(__name__)
+
+
+def configure_logging() -> None:
+    """Configure console logging so INFO-level node and click logs are visible."""
+    logging.basicConfig(
+        level=logging.WARNING,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+    logging.getLogger("app").setLevel(logging.INFO)
+
+
+configure_logging()
+
+
+def _format_node_label(name: str) -> str:
+    return name[:-5] if name.endswith("_node") else name
+
+
 def _route_after_extract(state: ApplicationState) -> str:
     if state.get("action_status") == "job_extraction_failed":
         return "end"
@@ -52,15 +71,21 @@ def _route_after_pagination(state: ApplicationState) -> str:
 
 
 def _guard_node(name, node):
+    node_label = _format_node_label(name)
+
     async def guarded(state):
+        logger.info("At %s node", node_label)
         try:
             result = await node(state)
             status = str(result.get("action_status", ""))
             if status.endswith("_failed") or result.get("error"):
+                error_msg = result.get("error") or f"{name} failed: {status}"
+                logger.warning("Node %s failed: %s", node_label, error_msg)
                 return {**result, "failed_node": name,
-                        "error": result.get("error") or f"{name} failed: {status}"}
+                        "error": error_msg}
             return result
         except Exception as exc:
+            logger.exception("Node %s raised an exception", node_label)
             return {"action_status": "node_failed", "failed_node": name,
                     "error": f"{type(exc).__name__}: {exc}"}
     return guarded
@@ -129,6 +154,7 @@ builder.add_conditional_edges("wait_for_human_input_node", lambda s: "exit" if s
 graph = builder.compile()
 
 async def runAgent():
+    configure_logging()
     job_link = JOBLINK
     initial_state: ApplicationState = {
         "session_id": "",
@@ -178,6 +204,6 @@ async def runAgent():
             session_id = run_state.get("session_id") or next(iter(sessions), "")
             run_state = {**run_state, **decision, "session_id": session_id,
                             "resume_from_checkpoint": bool(session_id)}
-    print("Workflow finished. Closing browser after confirmation.")
+    logger.info("Workflow finished. Closing browser after confirmation.")
     for session_id in set(browser_manager.sessions) - existing_sessions:
         await browser_manager.close(session_id)
