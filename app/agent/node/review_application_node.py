@@ -73,7 +73,13 @@ async def review_application_node(state: ApplicationState) -> dict:
         raise RuntimeError("Submit application is disabled on the review page.")
     if await root.locator(APPLICATION_VALIDATION_ERRORS).count():
         raise RuntimeError("The review page contains visible validation errors.")
-    logger.info("Review page prepared with %d editable sections", len(sections))
+    await submit.click()
+    job = dict(state.get("current_job", {}))
+    if job:
+        job["application_status"] = "submitted"
+    logger.info("Submitted application with %d editable sections", len(sections))
     return {"review_details": {"sections": sections, "follow_company": follow_company,
-                               "submit_enabled": True},
-            "application_status": "ready_for_review", "action_status": "review_ready", "error": None}
+                               "submit_enabled": True, "submitted": True},
+            "current_job": job,
+            "applied_count": state.get("applied_count", 0) + 1,
+            "application_status": "submitted", "action_status": "application_submitted", "error": None}

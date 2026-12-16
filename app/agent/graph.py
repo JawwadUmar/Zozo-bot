@@ -5,6 +5,7 @@ from app.agent.node.load_resume_node import load_resume_node
 from app.agent.node.generate_question_answers_node import generate_question_answers_node
 from app.agent.node.handle_work_experience_node import handle_work_experience_node
 from app.agent.node.review_application_node import review_application_node
+from app.agent.node.click_not_now_node import click_not_now_node
 
 from app.agent.node.handle_login_node import handle_login
 from app.agent.node.initialize_browser import initialize_browser
@@ -76,6 +77,7 @@ nodes = {
     "load_resume_node": load_resume_node, "generate_question_answers_node": generate_question_answers_node,
     "handle_work_experience_node": handle_work_experience_node,
     "review_application_node": review_application_node,
+    "click_not_now_node": click_not_now_node,
     "initialize_browser": initialize_browser, "handle_login": handle_login,
     "load_jobs_page": load_jobs_page, "extract_jobs_node": extract_jobs_node,
     "should_apply_node": should_apply_node, "click_job_node": click_job_node,
@@ -114,6 +116,7 @@ connect("detect_application_section_node", lambda s: s.get("current_form_step", 
         {"resume": "handle_resume_section_node", "additional_questions": "inspect_additional_questions_node",
          "work_experience": "handle_work_experience_node", "contact_info": "inspect_contact_info_node", "review_application": "review_application_node", "other": "click_next_node"})
 connect("review_application_node", lambda s: "checkpoint", {})
+connect("click_not_now_node", lambda s: "advance", {"advance": "advance_job_node"})
 connect("handle_resume_section_node", lambda s: "next", {"next": "click_next_node"})
 connect("inspect_additional_questions_node", lambda s: "generate", {"generate": "generate_question_answers_node"})
 connect("generate_question_answers_node", lambda s: "fill", {"fill": "handle_additional_questions_node"})
