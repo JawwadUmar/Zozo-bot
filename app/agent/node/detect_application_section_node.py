@@ -18,14 +18,27 @@ async def detect_application_section_node(state: ApplicationState) -> dict:
         root = dialog if await dialog.count() else page
         if await get_first_available_locator(root, REVIEW_SUBMIT_BUTTON, timeout=250):
             logger.info("Detected application section: review_application")
-            return {"current_form_step": "review_application", "action_status": "section_detected", "error": None}
+            return {
+                "current_form_step": "review_application",
+                "action_status": "section_detected",
+                "work_experience_attempted": False,
+                "error": None,
+            }
         for section, heading in SECTION_HEADINGS.items():
             locator = root.get_by_text(heading, exact=True).first
             if await locator.count() and await locator.is_visible():
                 logger.info("Detected application section: %s", section)
-                return {"current_form_step": section, "action_status": "section_detected", "error": None}
+                result = {"current_form_step": section, "action_status": "section_detected", "error": None}
+                if section != "work_experience":
+                    result["work_experience_attempted"] = False
+                return result
         if time.monotonic() >= deadline:
             break
         await asyncio.sleep(0.2)
     logger.info("Application section is not yet supported")
-    return {"current_form_step": "other", "action_status": "unsupported_section", "error": None}
+    return {
+        "current_form_step": "other",
+        "action_status": "unsupported_section",
+        "work_experience_attempted": False,
+        "error": None,
+    }

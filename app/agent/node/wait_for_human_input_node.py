@@ -23,4 +23,5 @@ async def wait_for_human_input_node(state: ApplicationState) -> dict[str, object
     human_action = "exit" if choice.strip().lower() in ("q", "quit", "exit") else "resume"
     logger.info("Human input decision: %s", human_action)
     return {"human_action": human_action,
+            "work_experience_attempted": False,
             "failed_node": None, "error": None}

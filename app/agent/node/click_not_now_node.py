@@ -17,11 +17,13 @@ async def click_not_now_node(state: ApplicationState) -> dict[str, object]:
     )
     if button is None:
         logger.warning("Post-application 'Not now' button did not appear within timeout; continuing.")
-        return {"action_status": "not_now_not_found", "current_form_step": None, "error": None}
+        return {"action_status": "not_now_not_found", "current_form_step": None,
+                "work_experience_attempted": False, "error": None}
     await button.click()
     logger.info("Clicked Not now")
     try:
         await button.wait_for(state="hidden", timeout=5000)
     except Exception:
         pass
-    return {"action_status": "not_now_clicked", "current_form_step": None, "error": None}
+    return {"action_status": "not_now_clicked", "current_form_step": None,
+            "work_experience_attempted": False, "error": None}

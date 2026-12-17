@@ -42,6 +42,7 @@ class ApplicationState(TypedDict):
     generated_answers: list[dict[str, Any]]
     review_details: dict[str, Any]
     application_answers: dict
+    work_experience_attempted: bool
 
     # Recovery
     recovery_request: Optional[dict]
