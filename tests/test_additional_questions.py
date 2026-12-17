@@ -347,6 +347,107 @@ class AdditionalQuestionsTests(unittest.IsolatedAsyncioTestCase):
                     "answer_system_prompt": "Answer.",
                 })
 
+    async def test_consent_checkbox_with_empty_label_and_text_click_skips_llm(self):
+        with patch.dict("sys.modules", {"app.agent.llm": SimpleNamespace(llm=None)}):
+            generator = importlib.import_module("app.agent.node.generate_question_answers_node")
+        await self.page.set_content('''
+            <div role="dialog">
+              <p>Additional Questions</p>
+              <p>Here you can find details of our privacy notice.</p>
+              <div>
+                <p>I allow PhonePe to collect, use, store, and process my information.</p>
+                <p>*</p>
+                <div id="consent-row">
+                  <input id="consent-cb" type="checkbox">
+                  <label for="consent-cb"></label>
+                  <p id="consent-text">I consent</p>
+                </div>
+              </div>
+              <footer><button type="button">Review</button></footer>
+            </div>
+            <script>
+              document.getElementById('consent-text').addEventListener('click', () => {
+                document.getElementById('consent-cb').checked = true;
+              });
+            </script>
+        ''')
+        questions = (await inspect_additional_questions_node({}))["additional_questions"]
+        self.assertEqual(len(questions), 1)
+        self.assertTrue(questions[0]["is_consent"])
+        self.assertTrue(questions[0]["required"])
+        self.assertEqual(questions[0]["controls"][0]["label"], "I consent")
+
+        with patch.object(generator, "llm", None):
+            generated = await generator.generate_question_answers_node({
+                "additional_questions": questions,
+                "answer_system_prompt": "Answer.",
+            })
+        self.assertEqual(generated["generated_answers"], [{"text": "", "selected_option_ids": ["consent-cb"]}])
+
+        await self.handle(questions, generated["generated_answers"])
+        self.assertTrue(await self.page.locator("#consent-cb").is_checked())
+
+    async def test_consent_custom_role_checkbox_is_checked_via_text_click(self):
+        with patch.dict("sys.modules", {"app.agent.llm": SimpleNamespace(llm=None)}):
+            generator = importlib.import_module("app.agent.node.generate_question_answers_node")
+        await self.page.set_content('''
+            <div role="dialog">
+              <p>Additional Questions</p>
+              <p>Here you can find details of our privacy notice.</p>
+              <div>
+                <div id="consent-role" role="checkbox" aria-checked="false" tabindex="0"></div>
+                <span id="consent-text">I consent</span>
+              </div>
+              <footer><button type="button">Review</button></footer>
+            </div>
+            <script>
+              const toggle = () => {
+                const box = document.getElementById('consent-role');
+                box.setAttribute('aria-checked', box.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+              };
+              document.getElementById('consent-text').addEventListener('click', toggle);
+              document.getElementById('consent-role').addEventListener('click', toggle);
+            </script>
+        ''')
+        questions = (await inspect_additional_questions_node({}))["additional_questions"]
+        self.assertEqual(len(questions), 1)
+        self.assertTrue(questions[0]["is_consent"])
+        with patch.object(generator, "llm", None):
+            generated = await generator.generate_question_answers_node({
+                "additional_questions": questions,
+                "answer_system_prompt": "Answer.",
+            })
+        await self.handle(questions, generated["generated_answers"])
+        self.assertEqual(await self.page.locator("#consent-role").get_attribute("aria-checked"), "true")
+
+    async def test_generator_uses_json_schema_without_tool_choice_and_falls_back(self):
+        with patch.dict("sys.modules", {"app.agent.llm": SimpleNamespace(llm=None)}):
+            generator = importlib.import_module("app.agent.node.generate_question_answers_node")
+        from langchain_groq import ChatGroq
+
+        groq_llm = ChatGroq(model="openai/gpt-oss-120b", groq_api_key="test")
+        structured = generator._build_structured_model(groq_llm)
+        bound_kwargs = structured.first.kwargs
+        self.assertEqual(bound_kwargs["response_format"]["type"], "json_schema")
+        self.assertNotIn("tool_choice", bound_kwargs)
+        self.assertNotIn("tools", bound_kwargs)
+
+        questions = await self.inspect('<label for="ctc">Expected CTC</label><input id="ctc" type="text" required>')
+        model = Mock()
+        model.ainvoke = AsyncMock(side_effect=[
+            generator.QuestionAnswer(text="18 LPA"),
+            generator.QuestionAnswer(text="18"),
+        ])
+        fake_llm = Mock()
+        fake_llm.with_structured_output.side_effect = [TypeError("unsupported method"), model]
+        with patch.object(generator, "llm", fake_llm):
+            result = await generator.generate_question_answers_node({
+                "additional_questions": questions,
+                "answer_system_prompt": "Answer.",
+            })
+        self.assertEqual(fake_llm.with_structured_output.call_count, 2)
+        self.assertEqual(result["generated_answers"][0]["text"], "18")
+
 
 if __name__ == "__main__":
     unittest.main()

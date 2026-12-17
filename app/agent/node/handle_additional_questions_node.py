@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 
 from app.agent.node.inspect_additional_questions_node import CONTROL_TIMEOUT, read_additional_questions
 from app.config.selectors import ADDITIONAL_QUESTION_CONTROLS
@@ -87,6 +88,45 @@ def _chosen_ids(answer, question):
     return chosen
 
 
+def _is_consent_question(question):
+    if question.get("is_consent"):
+        return True
+    controls = [c for c in question.get("controls", []) if not c.get("disabled")]
+    return (
+        len(controls) == 1
+        and controls[0].get("type") == "checkbox"
+        and bool(re.fullmatch(r"i\s+consent", (controls[0].get("label") or "").strip(), re.IGNORECASE))
+    )
+
+
+async def _check_consent(page, question):
+    section, questions = await read_additional_questions(page)
+    current = _match_question(question, questions)
+    if question_is_answered(current):
+        return True
+    consent_text = section.get_by_text("I consent", exact=True).locator("visible=true").first
+    if not await consent_text.count():
+        consent_text = page.get_by_text("I consent", exact=True).locator("visible=true").first
+    if await consent_text.count():
+        await consent_text.click(timeout=CONTROL_TIMEOUT)
+        logger.info("Clicked 'I consent' text")
+        _, questions = await read_additional_questions(page)
+        current = _match_question(question, questions)
+        if question_is_answered(current):
+            return True
+    if any(c.get("is_custom_checkbox") for c in current["controls"]):
+        custom_box = section.locator("[role='checkbox']").locator("visible=true").first
+        if await custom_box.count():
+            await custom_box.click(timeout=CONTROL_TIMEOUT)
+            logger.info("Clicked custom 'I consent' checkbox")
+            _, questions = await read_additional_questions(page)
+            current = _match_question(question, questions)
+        if not question_is_answered(current):
+            raise RuntimeError(f"Could not select consent checkbox for: {question['question']}")
+        return True
+    return False
+
+
 async def _fill_question(page, question, answer):
     _, questions = await read_additional_questions(page)
     current = _match_question(question, questions)
@@ -95,6 +135,8 @@ async def _fill_question(page, question, answer):
     if answer is None:
         raise RuntimeError(f"Previously filled question is now empty; inspect again: {question['question']}")
     chosen = _chosen_ids(answer, question)
+    if _is_consent_question(question) and chosen and await _check_consent(page, question):
+        return
     controls = question["controls"]
     if controls[0]["type"] in ("radio", "checkbox"):
         radio = controls[0]["type"] == "radio"

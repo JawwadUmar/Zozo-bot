@@ -145,6 +145,69 @@ class GraphRoutingTests(unittest.IsolatedAsyncioTestCase):
             ],
         )
 
+    async def test_additional_questions_consent_checks_box_and_clicks_review(self):
+        graph_module = _import_graph_with_stub_llm()
+        await self.page.set_content('''
+            <div role="dialog" id="easy-apply-dialog">
+              <div id="step-content">
+                <p>Additional Questions</p>
+                <p>Here you can find details of our privacy notice.</p>
+                <p>I allow PhonePe to collect, use, store, and process my information.</p>
+                <p>*</p>
+                <div>
+                  <input id="consent-cb" type="checkbox">
+                  <label for="consent-cb"></label>
+                  <p id="consent-text">I consent</p>
+                </div>
+              </div>
+              <footer>
+                <button type="button">Back</button>
+                <button type="button" id="review-btn">Review</button>
+              </footer>
+            </div>
+            <script>
+              document.getElementById('consent-text').addEventListener('click', () => {
+                document.getElementById('consent-cb').checked = true;
+              });
+              document.getElementById('review-btn').addEventListener('click', () => {
+                if (!document.getElementById('consent-cb').checked) return;
+                document.getElementById('step-content').innerHTML = '<p>Review your application</p>';
+                document.querySelector('footer').innerHTML = '<button type="button">Submit application</button>';
+              });
+            </script>
+        ''')
+
+        initial_state = {
+            "session_id": "s1",
+            "resume_from_checkpoint": True,
+            "answer_system_prompt": "Answer.",
+            "resume_context": "",
+            "application_answers": {},
+        }
+
+        visited_nodes = []
+        latest_values = {}
+        async for chunk in graph_module.graph.astream(initial_state, stream_mode="updates"):
+            for node_name, update in chunk.items():
+                visited_nodes.append(node_name)
+                if isinstance(update, dict):
+                    latest_values.update(update)
+            if visited_nodes[-1] == "detect_application_section_node" and latest_values.get("current_form_step") == "review_application":
+                break
+
+        self.assertEqual(
+            visited_nodes,
+            [
+                "detect_application_section_node",
+                "inspect_additional_questions_node",
+                "generate_question_answers_node",
+                "handle_additional_questions_node",
+                "click_next_node",
+                "detect_application_section_node",
+            ],
+        )
+        self.assertEqual(latest_values["current_form_step"], "review_application")
+
 
 if __name__ == "__main__":
     unittest.main()

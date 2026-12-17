@@ -23,13 +23,19 @@ async def read_additional_questions(page):
         const controls = [...root.querySelectorAll(selector)];
         const groups = [];
         const text = value => (value || '').replace(/\s+/g, ' ').trim();
+        const isConsentText = value => /^i\s+consent$/i.test(text(value));
         const visible = el => el && el.getClientRects().length &&
             getComputedStyle(el).visibility !== 'hidden' &&
             !el.closest('[hidden], [aria-hidden="true"]');
+        const isCustomConsent = el => el.getAttribute('role') === 'checkbox' && (
+            isConsentText(el.innerText) ||
+            isConsentText(el.getAttribute('aria-label')) ||
+            [...el.parentElement?.querySelectorAll('p, span, label') || []].some(n => isConsentText(n.innerText))
+        );
         const custom = [...root.querySelectorAll(
             '[role="combobox"]:not(select), [role="listbox"]:not(select), ' +
             '[role="checkbox"]:not(input), [role="radio"]:not(input), [contenteditable="true"]'
-        )].find(visible);
+        )].find(el => visible(el) && !isCustomConsent(el));
         if (custom) throw new Error('Unsupported custom question control: ' +
             (custom.getAttribute('aria-label') || custom.getAttribute('role') || custom.tagName));
         const labels = el => [...root.querySelectorAll('label')].filter(label =>
@@ -44,11 +50,13 @@ async def read_additional_questions(page):
         const optionLabel = (el, boundary) => {
             const label = labelText(el);
             if (label) return label;
-            // LinkedIn's native radio label is empty; the option text is beside it.
-            for (let parent = el.parentElement; parent && parent !== boundary; parent = parent.parentElement) {
+            // LinkedIn's native radio/checkbox label can be empty; the option text is beside it.
+            for (let parent = el.parentElement; parent && parent !== boundary && parent !== root; parent = parent.parentElement) {
                 if (parent.querySelectorAll(selector).length !== 1) break;
-                const label = text(parent.querySelector('p')?.innerText);
-                if (label) return label;
+                const pLabel = [...parent.querySelectorAll('p')].map(n => text(n.innerText)).find(t => t && t !== '*');
+                if (pLabel) return pLabel;
+                const spanLabel = [...parent.querySelectorAll('span')].map(n => text(n.innerText)).find(t => t && t !== '*');
+                if (spanLabel) return spanLabel;
             }
             return labelledBy(el) || (el.type === 'checkbox' ? text(el.getAttribute('aria-label')) : '') ||
                 (el.value !== 'on' ? text(el.value) : '');
@@ -62,22 +70,31 @@ async def read_additional_questions(page):
             // Separate text fields even inside a shared fieldset. Group named radios
             // without fieldsets, but keep unrelated standalone checkboxes separate.
             const key = choice ? fieldset || (el.type === 'radio' && el.name ? el.name : el) : el;
+            const optLabel = choice ? optionLabel(el, fieldset) : '';
+            const consentCheckbox = el.type === 'checkbox' && isConsentText(optLabel);
             let group = groups.find(g => g.key === key && g.type === el.type &&
                 (el.type !== 'radio' || g.name === el.name));
             if (!group) {
-                const context = fieldset && (text(fieldset.querySelector('legend')?.innerText) ||
+                const rawContext = fieldset && (text(fieldset.querySelector('legend')?.innerText) ||
                     labelledBy(fieldset) || text(fieldset.parentElement?.querySelector(':scope > p')?.innerText));
+                const context = rawContext === '*' ? '' : rawContext;
                 const label = labelText(el);
-                const question = choice ? context || labelledBy(el) || text(el.getAttribute('aria-label')) || label :
+                const question = choice ? context || labelledBy(el) || text(el.getAttribute('aria-label')) || label || (consentCheckbox ? optLabel : '') :
                     labelledBy(el) || text(el.getAttribute('aria-label')) || label ||
                     text(wrapper?.querySelector('p')?.innerText) || text(el.placeholder) || context;
                 group = {key, type: el.type, name: el.name, question,
                     component_key: wrapper?.getAttribute('componentkey') || '',
-                    required: !!(question?.endsWith('*') || fieldset?.getAttribute('aria-required') === 'true'),
+                    is_consent: consentCheckbox,
+                    required: !!(question?.endsWith('*') || fieldset?.getAttribute('aria-required') === 'true' || consentCheckbox),
                     controls: []};
                 groups.push(group);
             }
-            const required = el.required || el.getAttribute('aria-required') === 'true';
+            if (consentCheckbox) {
+                group.is_consent = true;
+                group.required = true;
+                if (!group.question) group.question = optLabel;
+            }
+            const required = el.required || el.getAttribute('aria-required') === 'true' || consentCheckbox;
             group.required ||= required;
             const id = el.id || 'zozo-control-' + index;
             const describedByIds = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
@@ -96,7 +113,7 @@ async def read_additional_questions(page):
                 placeholder: el.getAttribute('placeholder') || '',
                 inputmode: el.getAttribute('inputmode') || '',
                 helper_text: describedByText,
-                label: choice ? optionLabel(el, fieldset) : labelText(el),
+                label: choice ? optLabel : labelText(el),
                 constraints,
                 options: el.tagName === 'SELECT' ? [...el.options].map((o, i) => ({
                     id: id + ':' + i, index: i, label: text(o.text), value: o.value, selected: o.selected,
@@ -104,8 +121,28 @@ async def read_additional_questions(page):
                         /^(select an option|select one|please select|choose an option)$/i.test(text(o.text)),
                 })) : []});
         }
-        return groups.map(({question, component_key, required, controls}) =>
-            ({question, component_key, required, controls}));
+        const customConsentEls = [...root.querySelectorAll('[role="checkbox"]:not(input)')].filter(el => visible(el) && isCustomConsent(el));
+        for (const [idx, el] of customConsentEls.entries()) {
+            const id = el.id || 'zozo-consent-' + idx;
+            groups.push({
+                key: el,
+                type: 'checkbox',
+                name: '',
+                question: 'I consent',
+                component_key: el.closest('[componentkey^="easyApplyFieldFocus_"]')?.getAttribute('componentkey') || '',
+                is_consent: true,
+                required: true,
+                controls: [{
+                    id, dom_id: el.id || '', index: controls.length + idx, name: '', tag: el.tagName.toLowerCase(),
+                    type: 'checkbox', value: 'on', checked: el.getAttribute('aria-checked') === 'true',
+                    disabled: el.getAttribute('aria-disabled') === 'true',
+                    required: true, valid: true, placeholder: '', inputmode: '', helper_text: '',
+                    label: 'I consent', constraints: {}, options: [], is_custom_checkbox: true,
+                }],
+            });
+        }
+        return groups.map(({question, component_key, required, is_consent, controls}) =>
+            ({question, component_key, required, is_consent: Boolean(is_consent), controls}));
     }""", ADDITIONAL_QUESTION_CONTROLS, timeout=CONTROL_TIMEOUT)
     if not questions or any(not q["question"] or any(c["type"] in ("radio", "checkbox") and not c["label"]
             for c in q["controls"]) for q in questions):

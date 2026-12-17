@@ -360,7 +360,7 @@ JS_SEND_INVITE_EXCLUSION = [".msg-overlay-conversation-bubble", "aside[class*=\"
 
 # Easy Apply section selectors shared by graph nodes.
 APPLICATION_DIALOG = "[role='dialog']:visible"
-APPLICATION_SECTION_CONTAINER = "xpath=ancestor::div[.//input or .//select or .//textarea][1]"
+APPLICATION_SECTION_CONTAINER = "xpath=ancestor::div[.//input or .//select or .//textarea or .//*[@role='checkbox']][1]"
 RESUME_SELECTION_CONTAINER = "xpath=ancestor::div[.//input[@type='radio']][1]"
 SELECTED_RESUME = "input[type='radio']:checked"
 APPLICATION_CONTROLS = "input:not([type=hidden]):not([type=file]), select, textarea"
