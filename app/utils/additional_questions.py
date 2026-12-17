@@ -21,12 +21,15 @@ _OPEN_ENDED_RE = re.compile(
     r"why\s+do\s+you|why\s+are\s+you|what\s+motivates|linkedin|github|portfolio|website)\b"
 )
 _DECIMAL_ALLOWED_RE = re.compile(
-    r"\b(?:decimal|float|gpa|cgpa|ctc|lpa|salary|compensation|hourly\s*rate|"
+    r"\b(?:decimal|float|gpa|cgpa|ctc|ectc|lpa|salary|compensation|hourly\s*rate|"
     r"package|percentage)\b|e\.g\.\s*\d+\.\d+"
 )
 _INTEGER_CUE_RE = re.compile(
     r"\b(?:whole\s+number|integer(?:\s+only)?|"
-    r"how\s+many\s+years|years\s+of\b[\w\s,/+-]*\bexperience|total\s+years|"
+    r"how\s+many\s+years|(?:years|yrs)\s+of\b[\w\s,/+-]*\bexp(?:erience)?|total\s+years|"
+    r"total\s+(?:[\w/+-]+\s+){0,2}exp(?:erience)?|"
+    r"what(?:'s| is)\s+(?:your\s+)?(?:total\s+)?(?:[\w/+-]+\s+){0,2}exp(?:erience)?|"
+    r"exp(?:erience)?\s+(?:in\s+)?(?:years|yrs)|"
     r"number\s+of\s+(?:years|months|days|weeks)|how\s+many\s+(?:months|days|weeks)|"
     r"enter\s+0\s+if|"
     r"scale\s+of\s+1\s*(?:to|-)\s*\d+|rate\s+(?:yourself|your\s+[\w\s]+)\s*(?:\(|from\s+)?1\s*(?:to|-)\s*\d+)\b"
@@ -37,7 +40,7 @@ _NOTICE_INT_RE = re.compile(
 )
 _NUMBER_CUE_RE = re.compile(
     r"\b(?:enter\s+numbers?\s+only|numbers?\s+only|numeric(?:\s+only)?|digits?\s+only|"
-    r"ctc|lpa|cgpa|gpa)\b|e\.g\.\s*\d+(?:\.\d+)?"
+    r"ctc|ectc|lpa|cgpa|gpa|salary|compensation|package)\b|e\.g\.\s*\d+(?:\.\d+)?"
 )
 
 

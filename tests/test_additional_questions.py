@@ -448,6 +448,38 @@ class AdditionalQuestionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fake_llm.with_structured_output.call_count, 2)
         self.assertEqual(result["generated_answers"][0]["text"], "18")
 
+    async def test_abbreviated_it_exp_and_ectc_infer_numeric_types_and_reject_units(self):
+        await self.page.set_content('''
+            <div role="dialog">
+              <p>Additional Questions</p>
+              <div>
+                <p>What's your total IT Exp*</p>
+                <input required id="_r_2i_" aria-label="What's your total IT Exp" type="text" value="">
+              </div>
+              <div>
+                <p>What's your CTC*</p>
+                <input required id="_r_2j_" aria-label="What's your CTC" type="text" value="">
+              </div>
+              <div>
+                <p>What's your ECTC*</p>
+                <input required id="_r_2k_" aria-label="What's your ECTC" type="text" value="">
+              </div>
+            </div>
+        ''')
+        questions = (await inspect_additional_questions_node({}))["additional_questions"]
+        self.assertEqual(
+            [q["controls"][0]["expected_type"] for q in questions],
+            ["integer", "number", "number"],
+        )
+        with self.assertRaisesRegex(RuntimeError, "Invalid integer answer"):
+            await self.handle([questions[0]], [answer(text="3.8 years")])
+        with self.assertRaisesRegex(RuntimeError, "Invalid number answer"):
+            await self.handle([questions[2]], [answer(text="15 LPA")])
+        await self.handle(questions, [answer(text="4"), answer(text="10"), answer(text="15")])
+        self.assertEqual(await self.page.locator("#_r_2i_").input_value(), "4")
+        self.assertEqual(await self.page.locator("#_r_2j_").input_value(), "10")
+        self.assertEqual(await self.page.locator("#_r_2k_").input_value(), "15")
+
 
 if __name__ == "__main__":
     unittest.main()
