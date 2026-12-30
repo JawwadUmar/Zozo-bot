@@ -64,9 +64,29 @@ class ShouldApplyNodeTests(unittest.IsolatedAsyncioTestCase):
     async def test_should_apply_accepts_non_excluded_company_and_preserves_fields(self):
         await self.page.set_content(JOB_PAGE_HTML)
         fake_llm, structured = _mock_llm(True, "Strong backend match")
+        candidate_profile = {
+            "full_name": "Alex Candidate",
+            "headline": "Backend Engineer",
+            "total_years_exp": 2.0,
+            "preferred_roles_json": ["Backend Engineer", "SDE II"],
+            "skills": [
+                {"name": "Python", "category": "Backend", "years_exp": 2.0, "proficiency": "Advanced"},
+                {"name": "PostgreSQL", "category": "Database", "years_exp": 2.0, "proficiency": "Intermediate"},
+            ],
+            "projects": [
+                {
+                    "name": "API Gateway",
+                    "description": "Built a high-throughput FastAPI gateway.",
+                    "tech_stack": ["Python", "FastAPI", "Redis"],
+                }
+            ],
+            "experiences": [],
+            "educations": [],
+        }
         state = {
             "session_id": "s1",
-            "resume_context": "Python and backend engineer with 4 years experience.",
+            "resume_context": "RAW RESUME TEXT THAT SHOULD NOT BE SENT",
+            "candidate_profile": candidate_profile,
             "current_card_index": 0,
             "current_page_jobs": [
                 {
@@ -96,17 +116,65 @@ class ShouldApplyNodeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(job["accepted"])
         structured.ainvoke.assert_awaited_once()
         sent_messages = structured.ainvoke.await_args.args[0]
+        system_prompt = sent_messages[0].content
+        self.assertIn("candidate_profile", system_prompt)
+        self.assertIn("skills", system_prompt)
+        self.assertIn("projects", system_prompt)
+        self.assertIn("lenient on years of experience", system_prompt.lower())
         payload = json.loads(sent_messages[1].content)
         self.assertEqual(payload["title"], "Product Engineer 2 (SDE II) (4)")
         self.assertIn("About InterviewCall", payload["description"])
-        self.assertEqual(payload["resume"], state["resume_context"])
+        self.assertNotIn("resume", payload)
+        self.assertEqual(payload["candidate_profile"], candidate_profile)
+        self.assertEqual(payload["candidate_profile"]["skills"], candidate_profile["skills"])
+        self.assertEqual(payload["candidate_profile"]["projects"], candidate_profile["projects"])
+
+    async def test_should_apply_fetches_candidate_profile_from_hooks_when_missing_in_state(self):
+        await self.page.set_content(JOB_PAGE_HTML)
+        fake_llm, structured = _mock_llm(True, "Good fit")
+        hook_profile = {
+            "total_years_exp": 2.0,
+            "skills": [{"name": "Python", "years_exp": 2.0}],
+            "projects": [{"name": "Job Bot", "tech_stack": ["Python", "LangGraph"]}],
+        }
+        fake_hooks = Mock()
+        fake_hooks.is_job_already_applied = AsyncMock(return_value=False)
+        fake_hooks.evaluate_filters = AsyncMock(return_value=None)
+        fake_hooks.get_candidate_profile_dict = AsyncMock(return_value=hook_profile)
+        fake_hooks.record_job_evaluated = AsyncMock(return_value=None)
+        state = {
+            "session_id": "s1",
+            "resume_context": "RAW RESUME TEXT THAT SHOULD NOT BE SENT",
+            "current_card_index": 0,
+            "current_page_jobs": [
+                {
+                    "title": "Product Engineer 2 (SDE II) (4)",
+                    "location": "Bengaluru, Karnataka, India",
+                    "posting_time": "4 minutes ago",
+                    "selector": 'div[role="button"][componentkey="missing-in-snapshot"]',
+                }
+            ],
+        }
+
+        with (
+            patch("app.agent.node.should_apply_node.get_hooks", return_value=fake_hooks),
+            patch("app.agent.node.should_apply_node.ENABLE_LLM_JOB_EVALUATION", True),
+            patch("app.agent.node.should_apply_node.llm", fake_llm),
+        ):
+            result = await should_apply_node(state)
+
+        self.assertTrue(result["should_apply"])
+        fake_hooks.get_candidate_profile_dict.assert_awaited_once()
+        payload = json.loads(structured.ainvoke.await_args.args[0][1].content)
+        self.assertNotIn("resume", payload)
+        self.assertEqual(payload["candidate_profile"], hook_profile)
 
     async def test_should_apply_skips_when_llm_marks_unsuitable(self):
         await self.page.set_content(JOB_PAGE_HTML)
         fake_llm, structured = _mock_llm(False, "Core stack mismatch")
         state = {
             "session_id": "s1",
-            "resume_context": "Java backend engineer.",
+            "candidate_profile": {"headline": "Java backend engineer."},
             "current_card_index": 0,
             "current_page_jobs": [
                 {
@@ -186,6 +254,11 @@ class ShouldApplyNodeTests(unittest.IsolatedAsyncioTestCase):
         structured.ainvoke.assert_not_awaited()
 
     async def test_evaluate_job_uses_llm_decision_for_non_excluded_job(self):
+        profile = {
+            "total_years_exp": 4.0,
+            "skills": [{"name": "Python", "years_exp": 4.0}],
+            "projects": [{"name": "API Service", "tech_stack": ["Python", "FastAPI"]}],
+        }
         true_llm, true_structured = _mock_llm(True, "Good fit")
         with (
             patch("app.agent.node.should_apply_node.ENABLE_LLM_JOB_EVALUATION", True),
@@ -198,7 +271,7 @@ class ShouldApplyNodeTests(unittest.IsolatedAsyncioTestCase):
                     posting_time="now",
                     company_name="CS FOR ALL",
                     description="Build scalable Python APIs.",
-                    resume_context="4 years building Python APIs.",
+                    candidate_profile=profile,
                 )
             )
         true_structured.ainvoke.assert_awaited_once()
@@ -215,7 +288,7 @@ class ShouldApplyNodeTests(unittest.IsolatedAsyncioTestCase):
                     posting_time="now",
                     company_name="CS FOR ALL",
                     description="Build native SwiftUI apps.",
-                    resume_context="4 years building Python APIs.",
+                    candidate_profile=profile,
                 )
             )
         false_structured.ainvoke.assert_awaited_once()
