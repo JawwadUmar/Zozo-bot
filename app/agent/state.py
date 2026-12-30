@@ -45,6 +45,7 @@ class ApplicationState(TypedDict, total=False):
     review_details: dict[str, Any]
     application_answers: dict
     work_experience_attempted: bool
+    work_experience_questions_signature: Optional[str]
 
     # Execution tracking
     action_status: str

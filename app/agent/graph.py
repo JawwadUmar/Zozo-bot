@@ -212,6 +212,7 @@ async def runAgent(
         "contact_info_fields": [],
         "application_answers": {},
         "work_experience_attempted": False,
+        "work_experience_questions_signature": None,
         "action_status": "starting",
         "application_status": "not_started",
         "error": None,

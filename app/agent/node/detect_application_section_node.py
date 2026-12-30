@@ -22,6 +22,7 @@ async def detect_application_section_node(state: ApplicationState) -> dict:
                 "current_form_step": "review_application",
                 "action_status": "section_detected",
                 "work_experience_attempted": False,
+                "work_experience_questions_signature": None,
                 "error": None,
             }
         for section, heading in SECTION_HEADINGS.items():
@@ -31,6 +32,7 @@ async def detect_application_section_node(state: ApplicationState) -> dict:
                 result = {"current_form_step": section, "action_status": "section_detected", "error": None}
                 if section != "work_experience":
                     result["work_experience_attempted"] = False
+                    result["work_experience_questions_signature"] = None
                 return result
         if time.monotonic() >= deadline:
             break
@@ -40,5 +42,6 @@ async def detect_application_section_node(state: ApplicationState) -> dict:
         "current_form_step": "other",
         "action_status": "unsupported_section",
         "work_experience_attempted": False,
+        "work_experience_questions_signature": None,
         "error": None,
     }

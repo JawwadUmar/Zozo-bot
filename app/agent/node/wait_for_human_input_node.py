@@ -44,6 +44,7 @@ async def wait_for_human_input_node(state: ApplicationState) -> dict[str, object
     return {
         "human_action": human_action,
         "work_experience_attempted": False,
+        "work_experience_questions_signature": None,
         "failed_node": None,
         "error": None,
     }
