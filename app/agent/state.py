@@ -17,24 +17,17 @@ class ApplicationState(TypedDict):
     has_next_page: bool
 
     # Current Job Context
-    current_job_title: Optional[str]
     current_company: Optional[str]
     applied_count: int
 
-    # Control Flags
-    daily_limit_reached: bool
-
     # Application data
-    user_profile: dict
     resume_path: str
     is_logged_in: bool
-    search_query: str
     jobs: list
     current_job: dict
 
     # Form data
     current_form_step: Optional[str]
-    form_fields: list
     contact_info_fields: list[dict[str, Any]]
     additional_questions: list[dict[str, Any]]
     resume_context: str
@@ -43,10 +36,6 @@ class ApplicationState(TypedDict):
     review_details: dict[str, Any]
     application_answers: dict
     work_experience_attempted: bool
-
-    # Recovery
-    recovery_request: Optional[dict]
-    recovery_result: Optional[dict]
 
     # Execution tracking
     action_status: str

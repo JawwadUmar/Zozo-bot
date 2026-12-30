@@ -26,10 +26,6 @@ class BrowserSessionManager:
         session = self._get_session(session_id)
         return session["page"]
 
-    def get_context(self, session_id: str) -> Any:
-        session = self._get_session(session_id)
-        return session["context"]
-
     async def close(self, session_id: str) -> None:
         session = self.sessions.pop(session_id, None)
         if session:

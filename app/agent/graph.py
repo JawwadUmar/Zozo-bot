@@ -25,9 +25,7 @@ from app.agent.node.inspect_additional_questions_node import inspect_additional_
 from app.agent.node.handle_additional_questions_node import handle_additional_questions_node
 from app.agent.state import ApplicationState
 from app.config.config import JOBLINK
-import asyncio
 import logging
-from pprint import pprint
 from app.config.session_manager import browser_manager
 
 
@@ -172,23 +170,16 @@ async def runAgent():
         "processed_jobs": [],
         "should_apply": False,
         "has_next_page": False,
-        "current_job_title": None,
         "current_company": None,
         "applied_count": 0,
-        "daily_limit_reached": False,
-        "user_profile": {},
         "resume_path": "",
         "is_logged_in": False,
-        "search_query": "",
         "jobs": [],
         "current_job": {},
         "current_form_step": None,
-        "form_fields": [],
         "contact_info_fields": [],
         "application_answers": {},
         "work_experience_attempted": False,
-        "recovery_request": None,
-        "recovery_result": None,
         "action_status": "starting",
         "application_status": "not_started",
         "error": None,
@@ -198,7 +189,7 @@ async def runAgent():
     run_state = initial_state
     while True:
         try:
-            final_state = await graph.ainvoke(run_state, config={"recursion_limit": 10000})
+            await graph.ainvoke(run_state, config={"recursion_limit": 10000})
             break
         except Exception as exc:
             failure_state = {**run_state, "failed_node": "graph", "error": f"{type(exc).__name__}: {exc}"}

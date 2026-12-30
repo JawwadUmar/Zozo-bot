@@ -113,10 +113,10 @@ async def get_first_available_locator(
     --------
     ::
 
-        from app.config.selectors import SUBMIT_APPLICATION_BUTTON
+        from app.config.selectors import REVIEW_SUBMIT_BUTTON
         from app.utils.locator import get_first_available_locator
 
-        submit = await get_first_available_locator(page, SUBMIT_APPLICATION_BUTTON)
+        submit = await get_first_available_locator(page, REVIEW_SUBMIT_BUTTON)
         if submit:
             await submit.click()
         else:

@@ -2,8 +2,7 @@ import importlib
 import sys
 import types
 import unittest
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 from playwright.async_api import async_playwright
 

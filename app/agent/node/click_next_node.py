@@ -2,7 +2,7 @@ import logging
 
 from app.agent.state import ApplicationState
 from app.config.selectors import NEXT_OR_REVIEW_BUTTON
-from app.config.selectors import SECTION_HEADINGS, APPLICATION_DIALOG
+from app.config.selectors import APPLICATION_DIALOG
 from app.config.session_manager import browser_manager
 from app.utils.locator import get_first_available_locator, get_locator_label
 

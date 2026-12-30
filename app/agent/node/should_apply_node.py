@@ -57,16 +57,6 @@ def _clean_company_aria_label(label: str) -> str:
     return cleaned.rstrip(".").strip()
 
 
-# def _is_excluded_company(company_name: str) -> bool:
-#     if not company_name:
-#         return False
-#     normalized = company_name.lower()
-#     return any(
-#         company.strip() and company.lower() in normalized
-#         for company in excluded_company_keywords
-#     )
-
-
 async def _first_text(page: Page, selectors: list[str]) -> str:
     for selector in selectors:
         locator = _make_locator(page, selector)
