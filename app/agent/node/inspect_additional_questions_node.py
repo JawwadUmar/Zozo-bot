@@ -11,13 +11,14 @@ logger = logging.getLogger(__name__)
 CONTROL_TIMEOUT = 3000
 
 
-async def read_additional_questions(page):
+async def read_additional_questions(page, section_key: str = "additional_questions"):
     """Inspect the live section; React-generated IDs are only a current snapshot."""
     dialogs = page.locator(APPLICATION_DIALOG)
     root = dialogs if await dialogs.count() == 1 else page
-    header = root.get_by_text(SECTION_HEADINGS["additional_questions"], exact=True).locator("visible=true")
+    heading_text = SECTION_HEADINGS.get(section_key, SECTION_HEADINGS["additional_questions"])
+    header = root.get_by_text(heading_text, exact=True).locator("visible=true")
     if await header.count() != 1:
-        raise RuntimeError("Could not uniquely identify the visible Additional Questions section.")
+        raise RuntimeError(f"Could not uniquely identify the visible {heading_text} section.")
     section = header.locator(APPLICATION_SECTION_CONTAINER)
     questions = await section.evaluate(r"""(root, selector) => {
         const controls = [...root.querySelectorAll(selector)];
@@ -156,7 +157,8 @@ async def read_additional_questions(page):
 
 async def inspect_additional_questions_node(state):
     page = browser_manager.get_page(state.get("session_id", ""))
-    _, questions = await read_additional_questions(page)
+    section_key = state.get("current_form_step") or "additional_questions"
+    _, questions = await read_additional_questions(page, section_key=section_key)
     for index, question in enumerate(questions, start=1):
         logger.info("Additional question %d: %s", index, question["question"])
     return {"additional_questions": questions, "action_status": "questions_inspected", "error": None}

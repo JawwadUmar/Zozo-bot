@@ -2,6 +2,10 @@ import logging
 
 from app.agent.state import ApplicationState
 from app.config.selectors import (
+    ADD_WORK_EXPERIENCE_BUTTON,
+    ADDITIONAL_QUESTION_CONTROLS,
+    APPLICATION_DIALOG,
+    APPLICATION_SECTION_CONTAINER,
     DELETE_EXPERIENCE_BUTTON,
     REMOVE_EXPERIENCE_CONFIRM_BUTTON,
     SECTION_HEADINGS,
@@ -15,10 +19,31 @@ DELETE_EXPERIENCE_RETRY_TIMEOUT = 2000
 REMOVE_CONFIRM_TIMEOUT = 5000
 
 
+async def _has_work_experience_questions(root, heading) -> bool:
+    """Return True when Work experience renders form questions instead of experience cards."""
+    if await get_first_available_locator(root, ADD_WORK_EXPERIENCE_BUTTON, timeout=150) is not None:
+        return False
+    section = heading.locator(APPLICATION_SECTION_CONTAINER)
+    if await section.count() != 1:
+        return False
+    return bool(await section.evaluate(r"""(container, selector) => {
+        const visible = el => el && el.getClientRects().length &&
+            getComputedStyle(el).visibility !== 'hidden' &&
+            !el.closest('[hidden], [aria-hidden="true"]');
+        if ([...container.querySelectorAll(selector)].some(el => visible(el) ||
+            (['radio', 'checkbox'].includes(el.type) && visible(el.parentElement)))) {
+            return true;
+        }
+        return [...container.querySelectorAll('[role="checkbox"]:not(input)')].some(visible);
+    }""", ADDITIONAL_QUESTION_CONTROLS))
+
+
 async def handle_work_experience_node(state: ApplicationState) -> dict[str, object]:
-    """Verify Work experience and delete an incomplete entry if stuck after Next."""
+    """Handle Work experience cards, delete stuck entries, or delegate question forms."""
     page = browser_manager.get_page(state.get("session_id", ""))
-    heading = page.get_by_text(SECTION_HEADINGS["work_experience"], exact=True).first
+    dialogs = page.locator(APPLICATION_DIALOG)
+    root = dialogs.first if await dialogs.count() == 1 else page
+    heading = root.get_by_text(SECTION_HEADINGS["work_experience"], exact=True).locator("visible=true").first
     if not await heading.count() or not await heading.is_visible():
         raise RuntimeError("Work experience section could not be verified.")
 
@@ -53,6 +78,13 @@ async def handle_work_experience_node(state: ApplicationState) -> dict[str, obje
         raise RuntimeError(
             "Work experience section did not advance and no 'Delete experience' button was found."
         )
+
+    if await _has_work_experience_questions(root, heading):
+        logger.info("Detected Work experience questions; delegating to question answer flow")
+        return {
+            "action_status": "work_experience_questions_detected",
+            "error": None,
+        }
 
     logger.info("Verified Work experience section")
     return {

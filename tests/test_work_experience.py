@@ -2,7 +2,7 @@ import importlib
 import sys
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from playwright.async_api import async_playwright
 
@@ -203,6 +203,109 @@ class WorkExperienceFlowTests(unittest.IsolatedAsyncioTestCase):
                 "wait_for_human_input_node",
             ],
         )
+
+    async def test_work_experience_questions_are_inspected_answered_and_filled(self):
+        graph_module = _import_graph_with_stub_llm()
+        generator = sys.modules["app.agent.node.generate_question_answers_node"]
+        await self.page.set_content('''
+            <div role="dialog" id="easy-apply-dialog">
+              <div id="step-content">
+                <div class="dpfkfm"><p>Work experience</p><div>
+                  <div><p>Please enter your notice period in days*</p>
+                    <input required="" id="_r_30_" aria-label="Please enter your notice period in days" type="text" value="">
+                  </div>
+                  <div><p>Current yearly salary (CTC) in INR, as a full amount. Example: 200000*</p>
+                    <input required="" id="_r_31_" aria-label="Current yearly salary (CTC) in INR, as a full amount. Example: 200000" type="text" value="">
+                  </div>
+                  <div><p>Expected yearly salary (CTC) in INR, as a full amount. Example: 350000*</p>
+                    <input required="" id="_r_32_" aria-label="Expected yearly salary (CTC) in INR, as a full amount. Example: 350000" type="text" value="">
+                  </div>
+                  <div><label for="_r_33_">Please select your total years of professional experience:*</label>
+                    <select id="_r_33_" required=""><option value="" disabled="" selected="">Select an option</option><option value="4">4 years</option></select>
+                  </div>
+                  <div><label for="_r_35_">Please select your total additional months of experience:*</label>
+                    <select id="_r_35_" required=""><option value="" disabled="" selected="">Select an option</option><option value="6">6 months</option></select>
+                  </div>
+                  <div>
+                    <p>Select Your Preferred Work Location*</p>
+                    <fieldset role="radiogroup">
+                      <div><div><input id="_r_39_" aria-label="Select Your Preferred Work Location" type="radio" name="radio-group-_r_37_"><label for="_r_39_"></label></div><div><p>Bengaluru, Karnataka, India</p></div></div>
+                      <div><div><input id="_r_3b_" aria-label="Select Your Preferred Work Location" type="radio" name="radio-group-_r_37_"><label for="_r_3b_"></label></div><div><p>Chennai, Tamil Nadu, India</p></div></div>
+                    </fieldset>
+                  </div>
+                  <div><p>Please enter your LinkedIn profile URL*</p>
+                    <input required="" id="_r_3e_" aria-label="Please enter your LinkedIn profile URL" type="text" value="">
+                  </div>
+                  <div><p>Please enter your online portfolio URL</p>
+                    <input id="_r_3f_" aria-label="Please enter your online portfolio URL" type="text" value="">
+                  </div>
+                </div></div>
+              </div>
+              <footer><button type="button" id="next-btn">Next</button></footer>
+            </div>
+            <script>
+              document.getElementById('next-btn').addEventListener('click', () => {
+                document.getElementById('step-content').innerHTML = '<p>Review your application</p>';
+                document.querySelector('footer').innerHTML = '<button type="button">Submit application</button>';
+              });
+            </script>
+        ''')
+
+        model = Mock()
+        model.ainvoke = AsyncMock(side_effect=[
+            generator.QuestionAnswer(text="30"),
+            generator.QuestionAnswer(text="1100000"),
+            generator.QuestionAnswer(text="1600000"),
+            generator.QuestionAnswer(selected_option_ids=["_r_33_:1"]),
+            generator.QuestionAnswer(selected_option_ids=["_r_35_:1"]),
+            generator.QuestionAnswer(selected_option_ids=["_r_39_"]),
+            generator.QuestionAnswer(text="https://www.linkedin.com/in/candidate"),
+            generator.QuestionAnswer(text=""),
+        ])
+        fake_llm = Mock()
+        fake_llm.with_structured_output.return_value = model
+
+        initial_state = {
+            "session_id": "s1",
+            "resume_from_checkpoint": True,
+            "work_experience_attempted": False,
+            "answer_system_prompt": "Answer.",
+            "resume_context": "Resume.",
+            "application_answers": {},
+        }
+
+        visited_nodes = []
+        latest_values = {}
+        with patch.object(generator, "llm", fake_llm):
+            async for chunk in graph_module.graph.astream(initial_state, stream_mode="updates"):
+                for node_name, update in chunk.items():
+                    visited_nodes.append(node_name)
+                    if isinstance(update, dict):
+                        latest_values.update(update)
+                if visited_nodes[-1] == "handle_additional_questions_node":
+                    self.assertEqual(await self.page.locator("#_r_30_").input_value(), "30")
+                    self.assertEqual(await self.page.locator("#_r_31_").input_value(), "1100000")
+                    self.assertEqual(await self.page.locator("#_r_32_").input_value(), "1600000")
+                    self.assertEqual(await self.page.locator("#_r_33_").input_value(), "4")
+                    self.assertEqual(await self.page.locator("#_r_35_").input_value(), "6")
+                    self.assertTrue(await self.page.locator("#_r_39_").is_checked())
+                    self.assertEqual(await self.page.locator("#_r_3e_").input_value(), "https://www.linkedin.com/in/candidate")
+                if visited_nodes[-1] == "detect_application_section_node" and latest_values.get("current_form_step") == "review_application":
+                    break
+
+        self.assertEqual(
+            visited_nodes,
+            [
+                "detect_application_section_node",
+                "handle_work_experience_node",
+                "inspect_additional_questions_node",
+                "generate_question_answers_node",
+                "handle_additional_questions_node",
+                "click_next_node",
+                "detect_application_section_node",
+            ],
+        )
+        self.assertEqual(model.ainvoke.await_count, 8)
 
 
 if __name__ == "__main__":

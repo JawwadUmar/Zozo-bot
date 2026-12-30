@@ -43,8 +43,8 @@ def _match_control(original, question):
     return matches[0]
 
 
-async def _resolve_control(page, question, original):
-    section, questions = await read_additional_questions(page)
+async def _resolve_control(page, question, original, section_key="additional_questions"):
+    section, questions = await read_additional_questions(page, section_key=section_key)
     current = _match_control(original, _match_question(question, questions))
     if current["dom_id"]:
         locator = section.locator(f'[id={json.dumps(current["dom_id"], ensure_ascii=False)}]')
@@ -55,8 +55,8 @@ async def _resolve_control(page, question, original):
     return section, current, locator
 
 
-async def _set_choice(page, question, original, checked):
-    section, current, locator = await _resolve_control(page, question, original)
+async def _set_choice(page, question, original, checked, section_key="additional_questions"):
+    section, current, locator = await _resolve_control(page, question, original, section_key=section_key)
     if current["checked"] == checked:
         return
     if current["disabled"]:
@@ -75,7 +75,7 @@ async def _set_choice(page, question, original, checked):
         await locator.click(timeout=CONTROL_TIMEOUT)
     logger.info("Clicked %s option '%s' for '%s'", current["type"], current["label"], question["question"])
     # Clicking can remount the input, so verify using a fresh semantic lookup.
-    _, current, _ = await _resolve_control(page, question, original)
+    _, current, _ = await _resolve_control(page, question, original, section_key=section_key)
     if current["checked"] != checked:
         raise RuntimeError(f"Could not select an answer for: {question['question']}")
 
@@ -99,8 +99,8 @@ def _is_consent_question(question):
     )
 
 
-async def _check_consent(page, question):
-    section, questions = await read_additional_questions(page)
+async def _check_consent(page, question, section_key="additional_questions"):
+    section, questions = await read_additional_questions(page, section_key=section_key)
     current = _match_question(question, questions)
     if question_is_answered(current):
         return True
@@ -110,7 +110,7 @@ async def _check_consent(page, question):
     if await consent_text.count():
         await consent_text.click(timeout=CONTROL_TIMEOUT)
         logger.info("Clicked 'I consent' text")
-        _, questions = await read_additional_questions(page)
+        _, questions = await read_additional_questions(page, section_key=section_key)
         current = _match_question(question, questions)
         if question_is_answered(current):
             return True
@@ -119,7 +119,7 @@ async def _check_consent(page, question):
         if await custom_box.count():
             await custom_box.click(timeout=CONTROL_TIMEOUT)
             logger.info("Clicked custom 'I consent' checkbox")
-            _, questions = await read_additional_questions(page)
+            _, questions = await read_additional_questions(page, section_key=section_key)
             current = _match_question(question, questions)
         if not question_is_answered(current):
             raise RuntimeError(f"Could not select consent checkbox for: {question['question']}")
@@ -127,15 +127,15 @@ async def _check_consent(page, question):
     return False
 
 
-async def _fill_question(page, question, answer):
-    _, questions = await read_additional_questions(page)
+async def _fill_question(page, question, answer, section_key="additional_questions"):
+    _, questions = await read_additional_questions(page, section_key=section_key)
     current = _match_question(question, questions)
     if question_is_answered(current):
         return
     if answer is None:
         raise RuntimeError(f"Previously filled question is now empty; inspect again: {question['question']}")
     chosen = _chosen_ids(answer, question)
-    if _is_consent_question(question) and chosen and await _check_consent(page, question):
+    if _is_consent_question(question) and chosen and await _check_consent(page, question, section_key=section_key):
         return
     controls = question["controls"]
     if controls[0]["type"] in ("radio", "checkbox"):
@@ -148,11 +148,11 @@ async def _fill_question(page, question, answer):
         # Apply the complete checkbox selection, including an intentional empty set.
         for control in controls:
             if not control["disabled"] and (not radio or control["id"] in chosen):
-                await _set_choice(page, question, control, control["id"] in chosen)
+                await _set_choice(page, question, control, control["id"] in chosen, section_key=section_key)
         return
 
     for control in controls:
-        _, live, locator = await _resolve_control(page, question, control)
+        _, live, locator = await _resolve_control(page, question, control, section_key=section_key)
         if live["disabled"] or question_is_answered({"controls": [live]}):
             continue
         if live["tag"] == "select":
@@ -169,7 +169,7 @@ async def _fill_question(page, question, answer):
                 indices.append(matches[0]["index"])
             await locator.select_option(index=indices, timeout=CONTROL_TIMEOUT)
             logger.info("Selected dropdown option(s) %s for '%s'", [o["label"] for o in options], question["question"])
-            _, live, _ = await _resolve_control(page, question, control)
+            _, live, _ = await _resolve_control(page, question, control, section_key=section_key)
             if {o["index"] for o in live["options"] if o["selected"]} != set(indices):
                 raise RuntimeError(f"Could not select dropdown answer for: {question['question']}")
         elif live["type"] in TEXT_INPUT_TYPES:
@@ -182,7 +182,7 @@ async def _fill_question(page, question, answer):
                 raise RuntimeError(f"Invalid {expected_type} answer for '{question['question']}': {reason}")
             await locator.fill(text, timeout=CONTROL_TIMEOUT)
             logger.info("Filled %s answer for '%s'", expected_type, question["question"])
-            _, live, _ = await _resolve_control(page, question, control)
+            _, live, _ = await _resolve_control(page, question, control, section_key=section_key)
             if live["value"] != text or not live["valid"]:
                 raise RuntimeError(f"Answer does not meet the field's constraints: {question['question']}")
         else:
@@ -192,16 +192,17 @@ async def _fill_question(page, question, answer):
 async def handle_additional_questions_node(state):
     logger.info("Handling Additional Questions")
     page = browser_manager.get_page(state.get("session_id", ""))
+    section_key = state.get("current_form_step") or "additional_questions"
     questions = state.get("additional_questions", [])
     answers = state.get("generated_answers", [])
     if not questions or len(questions) != len(answers):
         raise RuntimeError("Generated answers do not match the inspected questions.")
     for question, answer in zip(questions, answers):
         try:
-            await _fill_question(page, question, answer)
+            await _fill_question(page, question, answer, section_key=section_key)
         except Exception as exc:
             raise RuntimeError(f"Could not answer '{question['question']}': {exc}") from exc
-    _, current_questions = await read_additional_questions(page)
+    _, current_questions = await read_additional_questions(page, section_key=section_key)
     for question in current_questions:
         if question["required"] and not question_is_answered(question):
             raise RuntimeError(f"Required question still needs an answer; inspect again: {question['question']}")

@@ -145,7 +145,11 @@ connect("click_not_now_node", lambda s: "advance", {"advance": "advance_job_node
 connect("handle_resume_section_node", lambda s: "next", {"next": "click_next_node"})
 connect("inspect_additional_questions_node", lambda s: "generate", {"generate": "generate_question_answers_node"})
 connect("generate_question_answers_node", lambda s: "fill", {"fill": "handle_additional_questions_node"})
-connect("handle_work_experience_node", lambda s: "next", {"next": "click_next_node"})
+connect(
+    "handle_work_experience_node",
+    lambda s: "questions" if s.get("action_status") == "work_experience_questions_detected" else "next",
+    {"questions": "inspect_additional_questions_node", "next": "click_next_node"},
+)
 connect("handle_additional_questions_node", lambda s: "next", {"next": "click_next_node"})
 connect("advance_job_node", _route_after_advance, {"evaluate": "should_apply_node", "paginate": "next_page_node"})
 connect("next_page_node", _route_after_pagination, {"extract": "extract_jobs_node", "end": "wait_for_human_input_node"})

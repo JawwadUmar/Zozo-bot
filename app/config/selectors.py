@@ -376,6 +376,7 @@ POST_APPLICATION_NOT_NOW_BUTTON = [
 ]
 DELETE_EXPERIENCE_BUTTON = ["get_by_role:button:Delete experience"]
 REMOVE_EXPERIENCE_CONFIRM_BUTTON = ["get_by_role:button:Remove"]
+ADD_WORK_EXPERIENCE_BUTTON = ["get_by_role:button:Add work experience"]
 REVIEW_EDIT_BUTTONS = "button[aria-label^='Edit ' i]"
 APPLICATION_VALIDATION_ERRORS = "[aria-invalid='true']:visible, [role='alert']:visible"
 APPLICATION_READY_INDICATORS = ["[role='dialog']:visible footer button:visible", "footer button:has-text('Submit application'):visible"] + CONTACT_INFO_HEADER + RESUME_SECTION_TEXT + ADDITIONAL_QUESTIONS_HEADER + WORK_EXPERIENCE_HEADER
