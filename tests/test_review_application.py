@@ -24,7 +24,8 @@ class ReviewApplicationTests(unittest.IsolatedAsyncioTestCase):
         html = (Path(__file__).resolve().parent.parent / "data" / "review_application.html").read_text(encoding="utf-8")
         await self.page.set_content(f'<div role="dialog">{html}</div>')
         result = await review_application_node({})
-        self.assertEqual(result["action_status"], "review_ready")
+        self.assertEqual(result["action_status"], "application_submitted")
+        self.assertTrue(result["review_details"]["submitted"])
         self.assertFalse(result["review_details"]["follow_company"])
         self.assertFalse(await self.page.locator("#_r_dr_").is_checked())
         self.assertEqual(len(result["review_details"]["sections"]), 3)
@@ -45,7 +46,8 @@ class ReviewApplicationTests(unittest.IsolatedAsyncioTestCase):
             </div>
         ''')
         result = await review_application_node({})
-        self.assertEqual(result["action_status"], "review_ready")
+        self.assertEqual(result["action_status"], "application_submitted")
+        self.assertTrue(result["review_details"]["submitted"])
         self.assertFalse(result["review_details"]["follow_company"])
         self.assertFalse(await self.page.locator("#follow-hidden").is_checked())
 
@@ -58,7 +60,8 @@ class ReviewApplicationTests(unittest.IsolatedAsyncioTestCase):
             </div>
         ''')
         result = await review_application_node({})
-        self.assertEqual(result["action_status"], "review_ready")
+        self.assertEqual(result["action_status"], "application_submitted")
+        self.assertTrue(result["review_details"]["submitted"])
         self.assertFalse(result["review_details"]["follow_company"])
         self.assertTrue(result["review_details"]["submit_enabled"])
 
@@ -73,7 +76,8 @@ class ReviewApplicationTests(unittest.IsolatedAsyncioTestCase):
             </div>
         ''')
         result = await review_application_node({})
-        self.assertEqual(result["action_status"], "review_ready")
+        self.assertEqual(result["action_status"], "application_submitted")
+        self.assertTrue(result["review_details"]["submitted"])
         self.assertTrue(result["review_details"]["follow_company"])
         self.assertTrue(await self.page.locator("#follow-locked").is_checked())
 

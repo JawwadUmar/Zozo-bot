@@ -3,7 +3,6 @@ anyio==4.13.0
 certifi==2026.10.23
 charset-normalizer==3.4.7
 distro==1.9.0
-dotenv==0.9.9
 greenlet==3.5.0
 groq==0.37.1
 h11==0.16.0
@@ -29,6 +28,7 @@ playwright==1.58.0
 pydantic==2.13.3
 pydantic_core==2.46.3
 pyee==13.0.1
+pypdf==7.1.0
 python-dotenv==1.2.2
 PyYAML==6.0.3
 requests==2.33.1
@@ -44,4 +44,16 @@ websockets==17.4
 xxhash==3.7.0
 zstandard==0.25.0
 
-pypdf==7.1.0
+# --- Full-stack Backend, Database & Document Parsing ---
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.34.0,<1.0.0
+sqlalchemy>=2.0.38,<3.0.0
+alembic>=1.14.0,<2.0.0
+pymysql>=1.1.1,<2.0.0
+cryptography>=44.0.0
+pydantic-settings>=2.7.0,<3.0.0
+python-multipart>=0.0.20
+python-docx>=1.1.2
+
+# --- Testing ---
+pytest>=8.3.0

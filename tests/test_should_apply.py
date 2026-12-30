@@ -78,7 +78,10 @@ class ShouldApplyNodeTests(unittest.IsolatedAsyncioTestCase):
             ],
         }
 
-        with patch("app.agent.node.should_apply_node.llm", fake_llm):
+        with (
+            patch("app.agent.node.should_apply_node.ENABLE_LLM_JOB_EVALUATION", True),
+            patch("app.agent.node.should_apply_node.llm", fake_llm),
+        ):
             result = await should_apply_node(state)
 
         self.assertTrue(result["should_apply"])
@@ -115,7 +118,10 @@ class ShouldApplyNodeTests(unittest.IsolatedAsyncioTestCase):
             ],
         }
 
-        with patch("app.agent.node.should_apply_node.llm", fake_llm):
+        with (
+            patch("app.agent.node.should_apply_node.ENABLE_LLM_JOB_EVALUATION", True),
+            patch("app.agent.node.should_apply_node.llm", fake_llm),
+        ):
             result = await should_apply_node(state)
 
         self.assertFalse(result["should_apply"])
@@ -143,7 +149,10 @@ class ShouldApplyNodeTests(unittest.IsolatedAsyncioTestCase):
             ],
         }
 
-        with patch("app.agent.node.should_apply_node.llm", fake_llm):
+        with (
+            patch("app.agent.node.should_apply_node.ENABLE_LLM_JOB_EVALUATION", True),
+            patch("app.agent.node.should_apply_node.llm", fake_llm),
+        ):
             result = await should_apply_node(state)
 
         self.assertFalse(result["should_apply"])
@@ -178,7 +187,10 @@ class ShouldApplyNodeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_evaluate_job_uses_llm_decision_for_non_excluded_job(self):
         true_llm, true_structured = _mock_llm(True, "Good fit")
-        with patch("app.agent.node.should_apply_node.llm", true_llm):
+        with (
+            patch("app.agent.node.should_apply_node.ENABLE_LLM_JOB_EVALUATION", True),
+            patch("app.agent.node.should_apply_node.llm", true_llm),
+        ):
             self.assertTrue(
                 await evaluate_job(
                     title="Backend Engineer",
@@ -192,7 +204,10 @@ class ShouldApplyNodeTests(unittest.IsolatedAsyncioTestCase):
         true_structured.ainvoke.assert_awaited_once()
 
         false_llm, false_structured = _mock_llm(False, "Requires iOS Swift experience")
-        with patch("app.agent.node.should_apply_node.llm", false_llm):
+        with (
+            patch("app.agent.node.should_apply_node.ENABLE_LLM_JOB_EVALUATION", True),
+            patch("app.agent.node.should_apply_node.llm", false_llm),
+        ):
             self.assertFalse(
                 await evaluate_job(
                     title="iOS Engineer",
