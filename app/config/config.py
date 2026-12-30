@@ -1,31 +1,40 @@
 import os
-from dotenv import load_dotenv
 
-load_dotenv()
-
-EMAIL = os.getenv("LINKEDIN_EMAIL")
-PASSWORD = os.getenv("LINKEDIN_PASSWORD")
-JOBLINK = os.getenv("LINKEDIN_JOB_LINK")
-PHONE_NUMBER = os.getenv("PHONE_NUMBER")
-
-
-def _env_bool(name, default="false"):
-    return os.getenv(name, default).strip().lower() in {"1", "true", "yes", "y", "on"}
-
-
-AUTO_CONNECT_HIRING_TEAM = _env_bool("AUTO_CONNECT_HIRING_TEAM")
-CONNECTION_NOTE_TEMPLATE = os.getenv(
-    "CONNECTION_NOTE_TEMPLATE",
-    "Hi {name}, I applied for the {job_title} role at {company}. I would be glad to connect and follow updates from your hiring team."
+from app.config.settings import (
+    PROJECT_ROOT as _PROJECT_ROOT,
+    _parse_bool,
+    get_settings,
+    reload_settings,
 )
 
-if not EMAIL or not PASSWORD or not JOBLINK:
-    raise ValueError("Credentials missing in .env")
+
+def _env_bool(name: str, default: str = "false") -> bool:
+    raw = os.getenv(name, default)
+    return _parse_bool(raw, default=_parse_bool(default, default=False))
 
 
-PROJECT_ROOT = os.path.abspath( os.path.join(os.path.dirname(__file__), "../../") )
+_settings = get_settings()
 
-DATA_DIRECTORY = os.path.join( PROJECT_ROOT, "data" )
+EMAIL = _settings.linkedin_email
+PASSWORD = _settings.linkedin_password
+JOBLINK = _settings.linkedin_job_link
+ENABLE_LLM_JOB_EVALUATION = _settings.enable_llm_job_evaluation
 
-#PATH WHERE SESSION DATA IS SAVED [DON'T COMMIT THIS PATH !!!]
-USER_DATA_DIRECTORY = os.path.join(DATA_DIRECTORY, "session")
+PROJECT_ROOT = str(_PROJECT_ROOT)
+DATA_DIRECTORY = str(_settings.data_directory)
+
+# PATH WHERE SESSION DATA IS SAVED [DON'T COMMIT THIS PATH !!!]
+USER_DATA_DIRECTORY = str(_settings.user_data_directory)
+
+__all__ = [
+    "EMAIL",
+    "PASSWORD",
+    "JOBLINK",
+    "ENABLE_LLM_JOB_EVALUATION",
+    "PROJECT_ROOT",
+    "DATA_DIRECTORY",
+    "USER_DATA_DIRECTORY",
+    "_env_bool",
+    "get_settings",
+    "reload_settings",
+]

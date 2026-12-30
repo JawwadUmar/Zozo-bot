@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 # Internal helper
 # ---------------------------------------------------------------------------
 
-def _make_locator(page: "Page", selector: str) -> "Locator":
+def _make_locator(page: "Page | Locator", selector: str) -> "Locator":
     """Convert a single selector string into a Playwright Locator.
 
     Supported formats
@@ -77,7 +77,7 @@ def _make_locator(page: "Page", selector: str) -> "Locator":
 # ---------------------------------------------------------------------------
 
 async def get_first_available_locator(
-    page: "Page",
+    page: "Page | Locator",
     selectors: list[str],
     *,
     timeout: int = 3000,
@@ -113,10 +113,10 @@ async def get_first_available_locator(
     --------
     ::
 
-        from app.config.selectors import SUBMIT_APPLICATION_BUTTON
+        from app.config.selectors import REVIEW_SUBMIT_BUTTON
         from app.utils.locator import get_first_available_locator
 
-        submit = await get_first_available_locator(page, SUBMIT_APPLICATION_BUTTON)
+        submit = await get_first_available_locator(page, REVIEW_SUBMIT_BUTTON)
         if submit:
             await submit.click()
         else:
@@ -140,3 +140,20 @@ async def get_first_available_locator(
         return target
     except Exception:
         return None
+
+
+async def get_locator_label(locator: "Locator", default: str = "button") -> str:
+    """Return a clean human-readable label for a Playwright Locator."""
+    try:
+        text = " ".join((await locator.inner_text()).split())
+        if text:
+            return text
+    except Exception:
+        pass
+    try:
+        aria_label = " ".join(((await locator.get_attribute("aria-label")) or "").split())
+        if aria_label:
+            return aria_label
+    except Exception:
+        pass
+    return default
