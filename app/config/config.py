@@ -14,6 +14,7 @@ def _env_bool(name, default="false"):
 
 
 AUTO_CONNECT_HIRING_TEAM = _env_bool("AUTO_CONNECT_HIRING_TEAM")
+ENABLE_LLM_JOB_EVALUATION = _env_bool("ENABLE_LLM_JOB_EVALUATION", default="true")
 CONNECTION_NOTE_TEMPLATE = os.getenv(
     "CONNECTION_NOTE_TEMPLATE",
     "Hi {name}, I applied for the {job_title} role at {company}. I would be glad to connect and follow updates from your hiring team."

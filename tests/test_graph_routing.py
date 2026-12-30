@@ -2,7 +2,7 @@ import importlib
 import sys
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from playwright.async_api import async_playwright
 
@@ -79,17 +79,27 @@ class GraphRoutingTests(unittest.IsolatedAsyncioTestCase):
             "applied_count": 0,
         }
 
+        from app.agent.node.should_apply_node import JobSuitabilityDecision
+
+        structured = Mock()
+        structured.ainvoke = AsyncMock(
+            return_value=JobSuitabilityDecision(is_suitable=True, reason="Matches")
+        )
+        fake_llm = Mock()
+        fake_llm.with_structured_output = Mock(return_value=structured)
+
         visited_nodes = []
         node_outputs = {}
         latest_values = {}
-        async for chunk in graph_module.graph.astream(initial_state, stream_mode="updates"):
-            for node_name, update in chunk.items():
-                visited_nodes.append(node_name)
-                node_outputs[node_name] = update
-                if isinstance(update, dict):
-                    latest_values.update(update)
-            if visited_nodes[-1] == "should_apply_node":
-                break
+        with patch("app.agent.node.should_apply_node.llm", fake_llm):
+            async for chunk in graph_module.graph.astream(initial_state, stream_mode="updates"):
+                for node_name, update in chunk.items():
+                    visited_nodes.append(node_name)
+                    node_outputs[node_name] = update
+                    if isinstance(update, dict):
+                        latest_values.update(update)
+                if visited_nodes[-1] == "should_apply_node":
+                    break
 
         self.assertEqual(
             visited_nodes,
