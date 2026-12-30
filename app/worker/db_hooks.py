@@ -489,11 +489,4 @@ class DatabaseEventHooks:
     async def get_candidate_profile_dict(self) -> dict[str, Any]:
         with self.session_factory() as session:
             profile = ProfileService.get_or_create_active_profile(session)
-            return {
-                "full_name": profile.full_name,
-                "email": profile.email,
-                "phone": profile.phone,
-                "location": profile.location,
-                "linkedin_url": profile.linkedin_url,
-                "github_url": profile.github_url,
-            }
+            return PromptCompilerService.serialize_profile(profile)

@@ -27,10 +27,14 @@ async def load_resume_node(state):
 
     path = Path(state.get("resume_path") or db_path or Path(DATA_DIRECTORY) / "resume.pdf")
     text = "\n".join(page.extract_text() or "" for page in PdfReader(path).pages).strip()
-    prompt = (Path(DATA_DIRECTORY) / "system_prompt.md").read_text(encoding="utf-8").strip()
+    prompt = (db_prompt or "").strip() or (Path(DATA_DIRECTORY) / "system_prompt.md").read_text(encoding="utf-8").strip()
     if not text or not prompt:
         raise RuntimeError("Resume PDF or system prompt has no readable text.")
-    logger.info("Loaded resume from %s", path)
+    logger.info(
+        "Loaded resume from %s (%s prompt)",
+        path,
+        "compiled DB" if (db_prompt or "").strip() else "file",
+    )
     return {
         "resume_path": str(path),
         "resume_context": text,

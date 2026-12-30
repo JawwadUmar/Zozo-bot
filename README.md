@@ -13,16 +13,31 @@ Zozo-bot is a locally runnable full-stack application that automates LinkedIn Ea
 
 ---
 
-## Quick Local Setup (Windows)
+## Quick Local Setup (Windows, macOS, Linux)
 
 ### 1. Prerequisites
 - Python 3.11+ (tested on 3.13)
 - Node.js 20+ (`npm`)
 
 ### 2. Install Dependencies
-```powershell
+
+**Windows (PowerShell or CMD):**
+```bat
 python -m venv venv
-.\venv\Scripts\activate
+venv\Scripts\activate
+pip install -r requirements.txt
+playwright install chromium
+
+cd frontend
+npm install
+npm run build
+cd ..
+```
+
+**macOS / Linux:**
+```bash
+python3 -m venv venv
+source venv/bin/activate
 pip install -r requirements.txt
 playwright install chromium
 
@@ -33,12 +48,15 @@ cd ..
 ```
 
 ### 3. Launch the Application
-```powershell
-.\scripts\start.ps1
+Works in Windows PowerShell, Windows CMD, macOS Terminal, and Linux shells (automatically detects `venv` / `.venv` even if not activated):
+```bash
+python dashboard.py
 ```
+*(Use `python3 dashboard.py` on macOS/Linux if `python` is not aliased.)*
+
 Open **http://127.0.0.1:8000** in your browser.
 
-`start.ps1` automatically initializes `data/zozo_bot.db` via Alembic, seeds default filters/settings, and starts the server at `http://127.0.0.1:8000`.
+`dashboard.py` automatically initializes `data/zozo_bot.db` via Alembic, seeds default filters/settings, builds the frontend if `frontend/dist/index.html` is missing, and starts the server at `API_HOST:API_PORT` (defaults to `http://127.0.0.1:8000`). The legacy `scripts/start.ps1` and `scripts/start.sh` scripts remain as thin wrappers calling `dashboard.py`.
 
 On first launch, use the UI to:
 1. Enter your **LinkedIn credentials**, **search URL**, and **Groq API key** in **Settings & .env** (secrets are written exclusively to `.env`, never stored in the database).
