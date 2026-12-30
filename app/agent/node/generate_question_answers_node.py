@@ -3,6 +3,7 @@ import logging
 import re
 from pydantic import BaseModel, Field
 from langchain_core.messages import SystemMessage, HumanMessage
+from app.agent.hooks import get_hooks
 from app.agent.llm import llm
 from app.utils.additional_questions import (
     TEXT_INPUT_TYPES,
@@ -113,5 +114,7 @@ async def generate_question_answers_node(state):
                 raise RuntimeError(f"LLM returned an invalid answer for '{question['question']}': {error_reason}")
         generated.append(response.model_dump())
         history[question["question"]] = {"text": response.text, "options": [o["label"] for o in options if o["id"] in response.selected_option_ids]}
+    questions = state.get("additional_questions", [])
+    await get_hooks().record_answers(state.get("active_application_id"), questions, generated)
     logger.info("Generated answers for %d additional questions", sum(1 for item in generated if item is not None))
     return {"generated_answers": generated, "application_answers": history, "action_status": "answers_generated", "error": None}

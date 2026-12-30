@@ -68,9 +68,9 @@ class AppSettings(BaseSettings):
         alias="CONNECTION_NOTE_TEMPLATE",
     )
 
-    # Database & local server
+    # Database & local server (defaults to local SQLite file; override DATABASE_URL for MySQL)
     database_url: str = Field(
-        default="mysql+pymysql://zozo:zozo_local_dev@127.0.0.1:3306/zozo_bot?charset=utf8mb4",
+        default=f"sqlite:///{(PROJECT_ROOT / 'data' / 'zozo_bot.db').as_posix()}",
         alias="DATABASE_URL",
     )
     api_host: str = Field(default="127.0.0.1", alias="API_HOST")

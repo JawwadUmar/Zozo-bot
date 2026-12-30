@@ -1,7 +1,10 @@
 from logging.config import fileConfig
 
+from pathlib import Path
+
 from alembic import context
 from sqlalchemy import engine_from_config, pool
+from sqlalchemy.engine import make_url
 
 from app.config.settings import get_settings
 from app.db.base import Base
@@ -35,7 +38,12 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     configuration = config.get_section(config.config_ini_section, {})
-    configuration["sqlalchemy.url"] = get_database_url()
+    url = get_database_url()
+    configuration["sqlalchemy.url"] = url
+    if url.startswith("sqlite"):
+        db_name = make_url(url).database or ""
+        if db_name and db_name != ":memory:":
+            Path(db_name).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
     connectable = engine_from_config(
         configuration,
         prefix="sqlalchemy.",

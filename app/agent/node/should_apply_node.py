@@ -7,6 +7,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from playwright.async_api import Page
 from pydantic import BaseModel, Field
 
+from app.agent.hooks import get_hooks
 from app.agent.llm import llm
 from app.agent.state import ApplicationState
 from app.config.config import ENABLE_LLM_JOB_EVALUATION
@@ -99,12 +100,26 @@ async def _extract_description(page: Page) -> str:
     return ""
 
 
+def _normalize_job_url(href: str) -> tuple[str, str]:
+    cleaned = href.strip()
+    if not cleaned:
+        return "", ""
+    job_id = _extract_job_id(cleaned)
+    if cleaned.startswith("/"):
+        cleaned = f"https://www.linkedin.com{cleaned}"
+    if job_id.isdigit():
+        return f"https://www.linkedin.com/jobs/view/{job_id}/", job_id
+    return cleaned, ""
+
+
 async def extract_job_details(page: Page) -> dict[str, str]:
-    """Extract job title, company name, and job description from the details pane."""
+    """Extract job title, company name, job URL/ID, and description from the details pane."""
     if await page.locator(JOB_DETAILS_CONTAINER).count() == 0:
-        return {"title": "", "company_name": "", "description": ""}
+        return {"title": "", "company_name": "", "description": "", "job_url": "", "linkedin_job_id": ""}
 
     title = await _first_text(page, JOB_DETAILS_TITLE)
+    href = await _first_attr(page, JOB_DETAILS_TITLE, "href")
+    job_url, linkedin_job_id = _normalize_job_url(href)
     company_name = await _first_text(page, JOB_DETAILS_COMPANY)
     if not company_name:
         aria_label = await _first_attr(
@@ -119,6 +134,8 @@ async def extract_job_details(page: Page) -> dict[str, str]:
         "title": title,
         "company_name": company_name,
         "description": description,
+        "job_url": job_url,
+        "linkedin_job_id": linkedin_job_id,
     }
 
 
@@ -193,7 +210,7 @@ def _build_structured_model(base_llm):
         return base_llm.with_structured_output(JobSuitabilityDecision)
 
 
-async def evaluate_job(
+async def evaluate_job_detailed(
     *,
     title: str,
     location: str,
@@ -201,19 +218,28 @@ async def evaluate_job(
     company_name: str = "",
     description: str = "",
     resume_context: str = "",
-) -> bool:
-    """Return whether a job should be selected.
-
-    Skips jobs excluded by company name or title keywords, then uses the LLM
-    to determine whether the job is suitable based on its title and description.
-    """
+    linkedin_job_id: str = "",
+) -> tuple[bool, str | None, str | None, bool | None, str | None]:
+    """Evaluate a job and return (decision, skip_reason, skip_detail, llm_is_suitable, llm_reason)."""
     _ = (location, posting_time)
-    if isExcludedJob(title, company_name):
-        return False
+    hooks = get_hooks()
+
+    if linkedin_job_id and await hooks.is_job_already_applied(linkedin_job_id):
+        logger.info("Skipping already-applied job '%s' (ID: %s)", title, linkedin_job_id)
+        return False, "already_applied", f"LinkedIn job {linkedin_job_id} already recorded", None, None
+
+    filter_res = await hooks.evaluate_filters(title, company_name, description)
+    if filter_res is not None:
+        allowed, skip_reason, matched_pattern = filter_res
+        if not allowed:
+            logger.info("Filter rule skipped '%s' (%s: %s)", title, skip_reason, matched_pattern)
+            return False, skip_reason, matched_pattern, None, None
+    elif isExcludedJob(title, company_name):
+        return False, "excluded_filter", f"{company_name} / {title}", None, None
 
     if not ENABLE_LLM_JOB_EVALUATION:
         logger.info("LLM job evaluation disabled; accepting job '%s'", title)
-        return True
+        return True, None, None, None, None
 
     if llm is None:
         raise RuntimeError("LLM is not configured.")
@@ -234,7 +260,35 @@ async def evaluate_job(
         response.is_suitable,
         response.reason,
     )
-    return bool(response.is_suitable)
+    suitable = bool(response.is_suitable)
+    return (
+        suitable,
+        None if suitable else "llm_rejected",
+        None if suitable else response.reason,
+        suitable,
+        response.reason,
+    )
+
+
+async def evaluate_job(
+    *,
+    title: str,
+    location: str,
+    posting_time: str,
+    company_name: str = "",
+    description: str = "",
+    resume_context: str = "",
+) -> bool:
+    """Return whether a job should be selected."""
+    decision, _, _, _, _ = await evaluate_job_detailed(
+        title=title,
+        location=location,
+        posting_time=posting_time,
+        company_name=company_name,
+        description=description,
+        resume_context=resume_context,
+    )
+    return decision
 
 
 async def should_apply_node(state: ApplicationState) -> dict[str, object]:
@@ -245,6 +299,7 @@ async def should_apply_node(state: ApplicationState) -> dict[str, object]:
         return {
             "current_job": {},
             "should_apply": False,
+            "active_application_id": None,
             "action_status": "job_list_exhausted",
         }
 
@@ -263,19 +318,39 @@ async def should_apply_node(state: ApplicationState) -> dict[str, object]:
             description = details["description"]
         if not job.get("title") and details["title"]:
             job["title"] = details["title"]
+        if details.get("job_url"):
+            job["job_url"] = details["job_url"]
+        if details.get("linkedin_job_id"):
+            job["linkedin_job_id"] = details["linkedin_job_id"]
 
     job["company_name"] = company_name
     job["description"] = description
 
-    decision = await evaluate_job(
+    decision, skip_reason, skip_detail, llm_suitable, llm_reason = await evaluate_job_detailed(
         title=str(job.get("title", "")),
         location=str(job.get("location", "")),
         posting_time=str(job.get("posting_time", "")),
         company_name=company_name,
         description=description,
         resume_context=str(state.get("resume_context", "")),
+        linkedin_job_id=str(job.get("linkedin_job_id", "")),
     )
     job["accepted"] = decision
+    job["skip_reason"] = skip_reason
+    job["llm_reason"] = llm_reason
+
+    hooks = get_hooks()
+    app_id = await hooks.record_job_evaluated(
+        job,
+        decision=decision,
+        skip_reason=skip_reason,
+        skip_detail=skip_detail,
+        llm_is_suitable=llm_suitable,
+        llm_reason=llm_reason,
+    )
+    if app_id is not None:
+        job["application_id"] = app_id
+
     logger.info(
         "Evaluated job '%s' at '%s': %s",
         job.get("title", ""),
@@ -286,6 +361,7 @@ async def should_apply_node(state: ApplicationState) -> dict[str, object]:
     return {
         "current_job": job,
         "current_company": company_name or None,
+        "active_application_id": app_id,
         "should_apply": decision,
         "action_status": "job_accepted" if decision else "job_skipped",
     }

@@ -1,19 +1,41 @@
 import json
 import logging
 
+from app.agent.hooks import get_hooks
 from app.agent.state import ApplicationState
 from app.config.session_manager import browser_manager
+from app.config.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
 
+def _split_name(full_name: str) -> tuple[str, str]:
+    parts = [p for p in full_name.strip().split() if p]
+    if not parts:
+        return "Alex", "Example"
+    if len(parts) == 1:
+        return parts[0], parts[0]
+    return parts[0], " ".join(parts[1:])
+
+
 async def fill_contact_info_node(state: ApplicationState) -> dict[str, object]:
-    """Fill inspected empty contact fields, preserving any current values."""
+    """Fill inspected empty contact fields using candidate profile or fallback defaults."""
     try:
         page = browser_manager.get_page(state.get("session_id", ""))
         fields = [dict(field) for field in state.get("contact_info_fields", [])]
         if not fields:
             raise RuntimeError("No inspected contact fields are available.")
+
+        profile = dict(state.get("candidate_profile") or {})
+        if not profile:
+            profile = await get_hooks().get_candidate_profile_dict()
+        settings = get_settings()
+
+        first_name, last_name = _split_name(str(profile.get("full_name", "")))
+        phone = str(profile.get("phone") or settings.phone_number or "2025550100").strip()
+        email = str(profile.get("email") or settings.linkedin_email or "alex@example.com").strip()
+        location = str(profile.get("location") or "New York").strip()
+
         for field in fields:
             if not field["empty"] or field["disabled"]:
                 continue
@@ -32,17 +54,17 @@ async def fill_contact_info_node(state: ApplicationState) -> dict[str, object]:
                 await control.select_option(value=await options.first.get_attribute("value"))
             else:
                 if "first" in label:
-                    value = "Alex"
+                    value = first_name
                 elif "last" in label:
-                    value = "Example"
+                    value = last_name
                 elif "phone" in label or field["type"] == "tel":
-                    value = "2025550100"
+                    value = phone
                 elif "email" in label or field["type"] == "email":
-                    value = "alex@example.com"
+                    value = email
                 elif "location" in label or "city" in label:
-                    value = "New York"
+                    value = location
                 else:
-                    raise RuntimeError(f"No dummy value defined for contact field {field['label']}.")
+                    raise RuntimeError(f"No value defined for contact field {field['label']}.")
                 await control.fill(value)
                 if "location" in label or "city" in label:
                     # LinkedIn's location control requires a typeahead selection.

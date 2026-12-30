@@ -1,6 +1,7 @@
 import json
 import logging
 
+from app.agent.hooks import get_hooks
 from app.agent.state import ApplicationState
 from app.config.selectors import (
     APPLICATION_DIALOG,
@@ -55,7 +56,7 @@ async def _uncheck_follow_company(root) -> bool:
 
 
 async def review_application_node(state: ApplicationState) -> dict:
-    """Inspect the review page and prepare it for a human submission decision."""
+    """Inspect the review page and submit (or stop cleanly in dry-run mode)."""
     page = browser_manager.get_page(state.get("session_id", ""))
     dialog = page.locator(APPLICATION_DIALOG).first
     root = dialog if await dialog.count() else page
@@ -75,14 +76,51 @@ async def review_application_node(state: ApplicationState) -> dict:
         raise RuntimeError("Submit application is disabled on the review page.")
     if await root.locator(APPLICATION_VALIDATION_ERRORS).count():
         raise RuntimeError("The review page contains visible validation errors.")
+
+    job = dict(state.get("current_job", {}))
+    if state.get("is_dry_run", False):
+        if job:
+            job["application_status"] = "manual_review"
+        await get_hooks().record_job_status(
+            state.get("active_application_id"),
+            "manual_review",
+            follow_company=follow_company,
+            note="Dry-run mode: stopped before Submit application",
+        )
+        logger.info("Dry-run mode active: skipped clicking Submit application (%d sections)", len(sections))
+        return {
+            "review_details": {
+                "sections": sections,
+                "follow_company": follow_company,
+                "submit_enabled": True,
+                "submitted": False,
+            },
+            "current_job": job,
+            "application_status": "manual_review",
+            "action_status": "review_ready",
+            "error": None,
+        }
+
     await submit.click()
     logger.info("Clicked Submit application")
-    job = dict(state.get("current_job", {}))
     if job:
         job["application_status"] = "submitted"
+    await get_hooks().record_job_status(
+        state.get("active_application_id"),
+        "submitted",
+        follow_company=follow_company,
+    )
     logger.info("Submitted application with %d editable sections", len(sections))
-    return {"review_details": {"sections": sections, "follow_company": follow_company,
-                               "submit_enabled": True, "submitted": True},
-            "current_job": job,
-            "applied_count": state.get("applied_count", 0) + 1,
-            "application_status": "submitted", "action_status": "application_submitted", "error": None}
+    return {
+        "review_details": {
+            "sections": sections,
+            "follow_company": follow_company,
+            "submit_enabled": True,
+            "submitted": True,
+        },
+        "current_job": job,
+        "applied_count": state.get("applied_count", 0) + 1,
+        "application_status": "submitted",
+        "action_status": "application_submitted",
+        "error": None,
+    }

@@ -23,10 +23,13 @@ from app.agent.node.detect_application_section_node import detect_application_se
 from app.agent.node.handle_resume_section_node import handle_resume_section_node
 from app.agent.node.inspect_additional_questions_node import inspect_additional_questions_node
 from app.agent.node.handle_additional_questions_node import handle_additional_questions_node
+from app.agent.hooks import AutomationHooks, get_hooks, set_hooks
 from app.agent.state import ApplicationState
 from app.config.config import JOBLINK
+from app.config.settings import get_settings
 import logging
 from app.config.session_manager import browser_manager
+from app.utils.redaction import SecretRedactingFilter
 
 
 logger = logging.getLogger(__name__)
@@ -38,7 +41,10 @@ def configure_logging() -> None:
         level=logging.WARNING,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
-    logging.getLogger("app").setLevel(logging.INFO)
+    app_logger = logging.getLogger("app")
+    app_logger.setLevel(logging.INFO)
+    if not any(isinstance(f, SecretRedactingFilter) for f in app_logger.filters):
+        app_logger.addFilter(SecretRedactingFilter())
 
 
 configure_logging()
@@ -59,6 +65,8 @@ def _route_after_evaluation(state: ApplicationState) -> str:
 
 
 def _route_after_advance(state: ApplicationState) -> str:
+    if state.get("stop_requested"):
+        return "stop"
     if state.get("current_card_index", 0) < len(state.get("current_page_jobs", [])):
         return "evaluate"
     return "paginate"
@@ -73,6 +81,7 @@ def _guard_node(name, node):
 
     async def guarded(state):
         logger.info("At %s node", node_label)
+        await get_hooks().on_node_enter(name, dict(state))
         try:
             result = await node(state)
             status = str(result.get("action_status", ""))
@@ -138,7 +147,11 @@ connect("click_next_node", lambda s: "detect", {"detect": "detect_application_se
 connect("detect_application_section_node", lambda s: s.get("current_form_step", "other"),
         {"resume": "handle_resume_section_node", "additional_questions": "inspect_additional_questions_node",
          "work_experience": "handle_work_experience_node", "contact_info": "inspect_contact_info_node", "review_application": "review_application_node", "other": "click_next_node"})
-connect("review_application_node", lambda s: "not_now", {"not_now": "click_not_now_node"})
+connect(
+    "review_application_node",
+    lambda s: "advance" if s.get("action_status") == "review_ready" else "not_now",
+    {"not_now": "click_not_now_node", "advance": "advance_job_node"},
+)
 connect("click_not_now_node", lambda s: "advance", {"advance": "advance_job_node"})
 connect("handle_resume_section_node", lambda s: "next", {"next": "click_next_node"})
 connect("inspect_additional_questions_node", lambda s: "generate", {"generate": "generate_question_answers_node"})
@@ -149,18 +162,37 @@ connect(
     {"questions": "inspect_additional_questions_node", "next": "click_next_node"},
 )
 connect("handle_additional_questions_node", lambda s: "next", {"next": "click_next_node"})
-connect("advance_job_node", _route_after_advance, {"evaluate": "should_apply_node", "paginate": "next_page_node"})
+connect("advance_job_node", _route_after_advance, {"evaluate": "should_apply_node", "paginate": "next_page_node", "stop": END})
 connect("next_page_node", _route_after_pagination, {"extract": "extract_jobs_node", "end": "wait_for_human_input_node"})
-builder.add_conditional_edges("wait_for_human_input_node", lambda s: "exit" if s.get("human_action") == "exit" else "resume", {"exit": END, "resume": "detect_application_section_node"})
+builder.add_conditional_edges(
+    "wait_for_human_input_node",
+    lambda s: s.get("human_action") if s.get("human_action") in ("exit", "skip_job") else "resume",
+    {"exit": END, "skip_job": "advance_job_node", "resume": "detect_application_section_node"},
+)
 
 graph = builder.compile()
 
-async def runAgent():
+async def runAgent(
+    *,
+    hooks: AutomationHooks | None = None,
+    job_link: str | None = None,
+    bot_run_id: int | None = None,
+    is_dry_run: bool = False,
+    max_applications: int | None = None,
+):
     configure_logging()
-    job_link = JOBLINK
+    set_hooks(hooks)
+    settings = get_settings()
+    resolved_job_link = job_link or settings.linkedin_job_link or JOBLINK
     initial_state: ApplicationState = {
         "session_id": "",
-        "job_link": job_link,
+        "bot_run_id": bot_run_id,
+        "is_dry_run": is_dry_run,
+        "max_applications": max_applications,
+        "stop_requested": False,
+        "active_application_id": None,
+        "candidate_profile": {},
+        "job_link": resolved_job_link,
         "start": 0,
         "current_page": 1,
         "is_search_page": False,
@@ -189,7 +221,14 @@ async def runAgent():
     run_state = initial_state
     while True:
         try:
-            await graph.ainvoke(run_state, config={"recursion_limit": 10000})
+            async for chunk in graph.astream(
+                run_state,
+                config={"recursion_limit": 10000},
+                stream_mode="updates",
+            ):
+                for _node_name, update in chunk.items():
+                    if isinstance(update, dict):
+                        run_state = {**run_state, **update}
             break
         except Exception as exc:
             failure_state = {**run_state, "failed_node": "graph", "error": f"{type(exc).__name__}: {exc}"}

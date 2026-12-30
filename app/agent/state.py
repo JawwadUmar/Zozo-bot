@@ -1,8 +1,17 @@
-from typing import TypedDict, Optional, Any
+from typing import Any, Optional, TypedDict
 
-class ApplicationState(TypedDict):
+
+class ApplicationState(TypedDict, total=False):
     # Browser reference
     session_id: str
+
+    # Run control & DB context
+    bot_run_id: Optional[int]
+    is_dry_run: bool
+    max_applications: Optional[int]
+    stop_requested: bool
+    active_application_id: Optional[int]
+    candidate_profile: dict[str, Any]
 
     # Pagination & Page State
     job_link: str

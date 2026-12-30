@@ -4,6 +4,7 @@ from playwright.async_api import Page
 
 from app.agent.state import ApplicationState
 from app.config.config import EMAIL, PASSWORD
+from app.config.settings import get_settings
 from app.config.selectors import (
     LOGIN_EMAIL_INPUT,
     LOGIN_PASSWORD_INPUT,
@@ -41,7 +42,10 @@ async def handle_login(_state: ApplicationState) -> dict[str, object]:
                 "error": None,
             }
 
-        if not EMAIL or not PASSWORD:
+        settings = get_settings()
+        login_email = settings.linkedin_email or EMAIL
+        login_password = settings.linkedin_password or PASSWORD
+        if not login_email or not login_password:
             raise RuntimeError("LinkedIn email or password is not configured.")
 
         username = await get_first_available_locator(page, LOGIN_EMAIL_INPUT)
@@ -51,9 +55,9 @@ async def handle_login(_state: ApplicationState) -> dict[str, object]:
             raise RuntimeError("Could not find all required LinkedIn login controls.")
 
         await username.click()
-        await human_typing(username, EMAIL)
+        await human_typing(username, login_email)
         await password.click()
-        await human_typing(password, PASSWORD)
+        await human_typing(password, login_password)
         await submit_button.click()
         logger.info("Clicked Sign in")
 
