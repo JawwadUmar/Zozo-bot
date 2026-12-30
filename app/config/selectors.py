@@ -205,6 +205,20 @@ COMPANY_NAME = [
     ".jobs-unified-top-card__company-name",
 ]
 
+# Job details pane selectors (source: data/job_page.html)
+JOB_DETAILS_CONTAINER = 'div[data-testid="lazy-column"]'
+JOB_DETAILS_TITLE = [
+    'div[data-testid="lazy-column"] a[href*="/jobs/view/"]',
+]
+JOB_DETAILS_COMPANY = [
+    'div[data-testid="lazy-column"] a[aria-label^="Company, "] p span',
+    'div[data-testid="lazy-column"] a[aria-label^="Company, "]',
+    'div[data-testid="lazy-column"] a[href*="/company/"] p span',
+]
+JOB_DETAILS_DESCRIPTION = [
+    "xpath=//div[@data-testid='lazy-column']//h2[normalize-space(.)='About the job']/ancestor::div[.//*[@data-testid='expandable-text-box']][1]//*[@data-testid='expandable-text-box']",
+]
+
 # ==============================================================================
 # HIRING TEAM SECTION  (source: app/bot/connect_hiring_team.py)
 # ==============================================================================
