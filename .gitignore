@@ -1,5 +1,4 @@
 .venv
-pages/
 .env
 .env.bak
 .env.*.tmp
@@ -14,6 +13,9 @@ data/resumes/
 data/logs/
 data/session
 .playwright-mcp
-index.html
+/index.html
 frontend/node_modules/
 frontend/dist/
+*.tsbuildinfo
+debug.log
+toolList.txt
