@@ -2,42 +2,10 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_EXCLUDED_JOB_TITLE_KEYWORDS = [
-    "Wordpress",
-    "Internship",
-    "Intern",
-    "Web Developer",
-    "Mobile App Developer",
-    "Security Engineer",
-    "Guidewire Digital Developer",
-    "Guidewire",
-    "Test Automation Engineer",
-    "Shopify Developer",
-    "Web Engineer",
-    "ServiceNow Developer",
-    "Mainframe Developer",
-    "Frontend",
-    "Front-end",
-    "Salesforce Developer",
-    "MDM Developer",
-    ".Net",
-    "Unity Developer",
-    "Junior",
-    "ORMB Developer",
-    "Shopify",
-    "Expert Windows Driver Engineer",
-    "PHP",
-    "Linux",
-    "Embedded Software Engineer",
-    "Embedded",
-    "Automation",
-]
+# Exclusion rules are managed in the database (filter_rules table).
+DEFAULT_EXCLUDED_JOB_TITLE_KEYWORDS: list[str] = []
 
-DEFAULT_EXCLUDED_COMPANY_KEYWORDS = [
-    "Tata Consultancy Services",
-    "People Prime Worldwide",
-    "Lala Company",
-]
+DEFAULT_EXCLUDED_COMPANY_KEYWORDS: list[str] = []
 
 # Backwards-compatible aliases
 excluded_job_title_keywords = DEFAULT_EXCLUDED_JOB_TITLE_KEYWORDS
@@ -45,7 +13,7 @@ excluded_company_keywords = DEFAULT_EXCLUDED_COMPANY_KEYWORDS
 
 
 def _load_db_exclusions() -> tuple[list[str], list[str]] | None:
-    """Attempt to read active exclusion rules from MySQL; return None if unavailable."""
+    """Attempt to read active exclusion rules from the database; return None if unavailable."""
     try:
         from sqlalchemy import select
         from app.db.enums import FilterRuleType
@@ -81,8 +49,8 @@ def _load_db_exclusions() -> tuple[list[str], list[str]] | None:
 def isExcludedJob(job_title: str, company_name: str) -> bool:
     """Check whether a job is excluded by company or title keywords.
 
-    Reads active rules from the database when available and falls back to the
-    built-in default lists for standalone/offline unit tests.
+    Reads active rules from the database; returns False if none are found or
+    the database is unavailable.
     """
     db_rules = _load_db_exclusions()
     companies, titles = (

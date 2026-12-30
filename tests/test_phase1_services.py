@@ -31,7 +31,7 @@ def db_session() -> Session:
 
 def test_seed_database_is_idempotent(db_session: Session):
     first = seed_database(db_session)
-    assert first["filter_rules_added"] > 0
+    assert first["filter_rules_added"] == 0
     assert first["settings_added"] > 0
     assert first["profiles_added"] == 1
 

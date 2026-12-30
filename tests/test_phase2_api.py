@@ -168,6 +168,16 @@ def test_filters_crud_and_tester(api_client):
     assert test_ok.status_code == 200
     assert test_ok.json()["allowed"] is True
 
+    excluded = client.post(
+        "/api/filters",
+        json={
+            "rule_type": "excluded_company",
+            "pattern": "Tata Consultancy Services",
+            "match_mode": "contains",
+        },
+    )
+    assert excluded.status_code == 201
+
     test_excluded = client.post(
         "/api/filters/test",
         json={
