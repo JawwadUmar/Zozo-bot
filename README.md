@@ -1,6 +1,6 @@
 # Zozo-bot — LinkedIn Easy Apply Full-Stack Control Center
 
-Zozo-bot is a locally runnable full-stack application that automates LinkedIn Easy Apply job applications using **LangGraph** + **Playwright** + **Groq LLM**, backed by **FastAPI**, **SQLite** (zero-setup local DB, with optional MySQL support), and a **React + TypeScript** dashboard.
+Zozo-bot is a locally runnable full-stack application that automates LinkedIn Easy Apply job applications using **LangGraph** + **Playwright** + **Groq / Gemini LLM**, backed by **FastAPI**, **SQLite** (zero-setup local DB, with optional MySQL support), and a **React + TypeScript** dashboard.
 
 ---
 
@@ -59,7 +59,7 @@ Open **http://127.0.0.1:8000** in your browser.
 `dashboard.py` automatically initializes `data/zozo_bot.db` via Alembic, seeds default filters/settings, builds the frontend if `frontend/dist/index.html` is missing, and starts the server at `API_HOST:API_PORT` (defaults to `http://127.0.0.1:8000`). The legacy `scripts/start.ps1` and `scripts/start.sh` scripts remain as thin wrappers calling `dashboard.py`.
 
 On first launch, use the UI to:
-1. Enter your **LinkedIn credentials**, **search URL**, and **Groq API key** in **Settings & .env** (secrets are written exclusively to `.env`, never stored in the database).
+1. Enter your **LinkedIn credentials**, **search URL**, and choose your **LLM provider** (`groq` or `gemini`) with its **API key** in **Settings & .env** (secrets are written exclusively to `.env`, never stored in the database).
 2. Upload your PDF/DOCX resume in **Profile & Resume**, run **Parse with AI**, review the non-destructive merge diff, and fill in manual preferences (notice period, expected CTC, preferred tech stack).
 3. Review or customize exclusions and keyword rules in **Filters & Keywords**.
 4. Start a run (supports **Dry-Run Mode** and **Max Applications** cap) from **Live Monitor & Logs** and watch real-time pipeline progress and logs.

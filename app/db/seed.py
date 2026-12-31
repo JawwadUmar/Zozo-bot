@@ -10,7 +10,11 @@ from app.config.excluded_job import (
     DEFAULT_EXCLUDED_COMPANY_KEYWORDS,
     DEFAULT_EXCLUDED_JOB_TITLE_KEYWORDS,
 )
-from app.config.settings import get_settings
+from app.config.settings import (
+    DEFAULT_GEMINI_MODEL,
+    DEFAULT_GROQ_MODEL,
+    get_settings,
+)
 from app.db.enums import FilterMatchMode, FilterRuleType
 from app.db.models import AppSetting, CandidateProfile, FilterRule
 from app.db.session import get_session_factory
@@ -75,6 +79,17 @@ SETTING_DEFINITIONS: tuple[SettingDefinition, ...] = (
         description="Fallback contact phone number for application forms.",
     ),
     SettingDefinition(
+        key="llm_provider",
+        env_var_name="LLM_PROVIDER",
+        value_type="string",
+        category="llm",
+        is_secret=False,
+        sync_to_env=True,
+        requires_restart=False,
+        default="groq",
+        description="Active LLM provider: 'groq' or 'gemini'.",
+    ),
+    SettingDefinition(
         key="groq_api_key",
         env_var_name="GROQ_API_KEY",
         value_type="secret",
@@ -93,8 +108,30 @@ SETTING_DEFINITIONS: tuple[SettingDefinition, ...] = (
         is_secret=False,
         sync_to_env=True,
         requires_restart=False,
-        default="openai/gpt-oss-120b",
-        description="Groq model identifier.",
+        default=DEFAULT_GROQ_MODEL,
+        description="Groq model identifier (used when LLM_PROVIDER is 'groq').",
+    ),
+    SettingDefinition(
+        key="gemini_api_key",
+        env_var_name="GEMINI_API_KEY",
+        value_type="secret",
+        category="llm",
+        is_secret=True,
+        sync_to_env=True,
+        requires_restart=False,
+        default="",
+        description="Google Gemini API key for job evaluation, form answers, and resume parsing (stored exclusively in .env).",
+    ),
+    SettingDefinition(
+        key="gemini_model",
+        env_var_name="GEMINI_MODEL",
+        value_type="string",
+        category="llm",
+        is_secret=False,
+        sync_to_env=True,
+        requires_restart=False,
+        default=DEFAULT_GEMINI_MODEL,
+        description="Gemini model identifier (used when LLM_PROVIDER is 'gemini').",
     ),
     SettingDefinition(
         key="groq_temperature",
@@ -105,7 +142,7 @@ SETTING_DEFINITIONS: tuple[SettingDefinition, ...] = (
         sync_to_env=True,
         requires_restart=False,
         default="0.3",
-        description="LLM sampling temperature (0.0 to 1.0).",
+        description="LLM sampling temperature (0.0 to 1.0) for the active provider.",
     ),
     SettingDefinition(
         key="enable_llm_job_evaluation",
@@ -116,7 +153,7 @@ SETTING_DEFINITIONS: tuple[SettingDefinition, ...] = (
         sync_to_env=True,
         requires_restart=False,
         default="true",
-        description="Use Groq LLM to evaluate job suitability before opening Easy Apply.",
+        description="Use the active LLM provider to evaluate job suitability before opening Easy Apply.",
     ),
     SettingDefinition(
         key="human_delay_min_sec",
@@ -291,6 +328,7 @@ def seed_database(session: Session) -> dict[str, int]:
             row.is_secret = defn.is_secret
             row.sync_to_env = defn.sync_to_env
             row.env_var_name = defn.env_var_name
+            row.description = defn.description
             row.requires_restart = defn.requires_restart
             if defn.is_secret:
                 row.value = None

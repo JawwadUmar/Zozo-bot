@@ -114,7 +114,10 @@ class RunManagerService:
             is_dry_run=dry_run,
             max_applications=cap,
             config_snapshot_json={
+                "llm_provider": settings.active_llm_provider,
+                "llm_model": settings.active_llm_model,
                 "groq_model": settings.groq_model,
+                "gemini_model": settings.gemini_model,
                 "enable_llm_job_evaluation": settings.enable_llm_job_evaluation,
                 "is_dry_run": dry_run,
                 "max_applications": cap,

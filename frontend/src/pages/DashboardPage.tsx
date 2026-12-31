@@ -133,10 +133,17 @@ export function DashboardPage() {
     },
   ];
 
+  const activeProviderLabel =
+    health?.llm_provider === "gemini" ? "Gemini API Key" : "Groq API Key";
+
   const readinessChecks = [
     { label: "Database", ok: Boolean(health?.db_connected), to: "/settings" },
     { label: "LinkedIn Credentials", ok: Boolean(health?.has_linkedin_credentials), to: "/settings" },
-    { label: "Groq API Key", ok: Boolean(health?.has_groq_api_key), to: "/settings" },
+    {
+      label: activeProviderLabel,
+      ok: Boolean(health?.has_llm_api_key ?? health?.has_groq_api_key),
+      to: "/settings",
+    },
     { label: "Active Resume", ok: Boolean(health?.has_active_resume), to: "/profile" },
   ];
 

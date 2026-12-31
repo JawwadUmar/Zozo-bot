@@ -19,11 +19,21 @@ const CATEGORY_ORDER = ["linkedin", "llm", "automation", "logging", "database"];
 
 const CATEGORY_LABELS: Record<string, string> = {
   linkedin: "LinkedIn",
-  llm: "Groq LLM",
+  llm: "LLM Provider",
   automation: "Automation",
   logging: "Logging",
   database: "Database",
 };
+
+const LLM_FIELD_ORDER = [
+  "llm_provider",
+  "groq_api_key",
+  "groq_model",
+  "gemini_api_key",
+  "gemini_model",
+  "groq_temperature",
+  "enable_llm_job_evaluation",
+];
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
@@ -98,10 +108,17 @@ export function SettingsPage() {
     onSuccess: (res) => setStatusMsg(`Pruned ${res.deleted_count} old log entries.`),
   });
 
-  const grouped = CATEGORY_ORDER.map((cat) => ({
-    category: cat,
-    items: settings.filter((s) => s.category === cat),
-  })).filter((g) => g.items.length > 0);
+  const grouped = CATEGORY_ORDER.map((cat) => {
+    const items = settings.filter((s) => s.category === cat);
+    if (cat === "llm") {
+      items.sort((a, b) => {
+        const ai = LLM_FIELD_ORDER.indexOf(a.key);
+        const bi = LLM_FIELD_ORDER.indexOf(b.key);
+        return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+      });
+    }
+    return { category: cat, items };
+  }).filter((g) => g.items.length > 0);
 
   const scrollToCategory = (cat: string) => {
     setActiveCategory(cat);
@@ -116,7 +133,7 @@ export function SettingsPage() {
       <PageHeader
         tag="Configuration"
         title="Settings & Environment"
-        description="Configure LinkedIn credentials, Groq LLM, automation limits, and atomic .env sync."
+        description="Configure LinkedIn credentials, LLM provider (Groq / Gemini), automation limits, and atomic .env sync."
         actions={
           <>
             <button
@@ -171,7 +188,7 @@ export function SettingsPage() {
           className="btn-ghost btn-sm"
         >
           <Sparkles className="h-3.5 w-3.5 text-[var(--coral)]" />
-          Test Groq LLM
+          Test LLM
         </button>
         <button
           type="button"
@@ -301,7 +318,16 @@ export function SettingsPage() {
                       )}
                     </label>
 
-                    {item.value_type === "bool" ? (
+                    {item.key === "llm_provider" ? (
+                      <select
+                        value={(drafts[item.key] ?? "groq").toLowerCase()}
+                        onChange={(e) => setDrafts({ ...drafts, [item.key]: e.target.value })}
+                        className="select-ui"
+                      >
+                        <option value="groq">groq (Groq)</option>
+                        <option value="gemini">gemini (Google Gemini)</option>
+                      </select>
+                    ) : item.value_type === "bool" ? (
                       <select
                         value={(drafts[item.key] ?? "false").toLowerCase()}
                         onChange={(e) => setDrafts({ ...drafts, [item.key]: e.target.value })}

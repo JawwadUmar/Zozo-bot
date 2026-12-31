@@ -3,6 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.agent.llm import get_llm
+from app.config.settings import SUPPORTED_LLM_PROVIDERS, get_settings
 from app.db.session import get_db
 from app.schemas.common import MessageResponse
 from app.schemas.settings import (
@@ -59,21 +60,57 @@ def import_from_env(db: Session = Depends(get_db)) -> MessageResponse:
     return MessageResponse(ok=True, message=f"Imported {count} settings from .env.")
 
 
+def _extract_reply_text(reply: object) -> str:
+    content = getattr(reply, "content", reply)
+    if isinstance(content, list):
+        parts: list[str] = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and block.get("text"):
+                parts.append(str(block["text"]))
+        if parts:
+            return " ".join(parts).strip()
+    return str(content).strip()
+
+
 @router.post("/test-llm", response_model=ConnectionTestResponse)
 def test_llm_connection() -> ConnectionTestResponse:
+    settings = get_settings()
+    provider = settings.active_llm_provider
+    if provider not in SUPPORTED_LLM_PROVIDERS:
+        return ConnectionTestResponse(
+            ok=False,
+            detail=(
+                f"Unsupported LLM_PROVIDER: {provider!r}. "
+                f"Expected one of: {', '.join(SUPPORTED_LLM_PROVIDERS)}."
+            ),
+        )
+    provider_label = "Gemini" if provider == "gemini" else "Groq"
+    key_name = "GEMINI_API_KEY" if provider == "gemini" else "GROQ_API_KEY"
     client = get_llm()
     if client is None:
+        if not settings.active_llm_api_key.strip():
+            return ConnectionTestResponse(
+                ok=False,
+                detail=f"{key_name} is not configured for provider '{provider}'.",
+            )
         return ConnectionTestResponse(
-            ok=False, detail="GROQ_API_KEY is not configured."
+            ok=False,
+            detail=f"Failed to initialize {provider_label} client ({settings.active_llm_model}).",
         )
     try:
         reply = client.invoke("Reply with OK.")
-        content = getattr(reply, "content", str(reply))
+        text = _extract_reply_text(reply)
         return ConnectionTestResponse(
-            ok=True, detail=f"Groq responded: {str(content).strip()[:120]}"
+            ok=True,
+            detail=f"{provider_label} ({settings.active_llm_model}) responded: {text[:120]}",
         )
     except Exception as exc:
-        return ConnectionTestResponse(ok=False, detail=f"Groq connection failed: {exc}")
+        return ConnectionTestResponse(
+            ok=False,
+            detail=f"{provider_label} connection failed: {exc}",
+        )
 
 
 @router.post("/test-db", response_model=ConnectionTestResponse)

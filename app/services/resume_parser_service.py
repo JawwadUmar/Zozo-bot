@@ -280,7 +280,14 @@ class ResumeParserService:
         client = llm_client if llm_client is not None else get_llm(temperature=0.1)
         model_used: str | None = None
         if client is None:
-            warning = "GROQ_API_KEY is not configured; only regex contact extraction was performed."
+            settings = get_settings()
+            provider = settings.active_llm_provider
+            if provider == "gemini":
+                warning = "GEMINI_API_KEY is not configured; only regex contact extraction was performed."
+            elif provider == "groq":
+                warning = "GROQ_API_KEY is not configured; only regex contact extraction was performed."
+            else:
+                warning = f"Unsupported LLM_PROVIDER ({provider!r}); only regex contact extraction was performed."
             resume.parse_status = ParseStatus.PARSED.value
             resume.parse_error = warning
             resume.parsed_json = parsed_dict
@@ -305,7 +312,11 @@ class ResumeParserService:
                 for k, v in regex_data.items():
                     if not parsed_dict.get(k) and v:
                         parsed_dict[k] = v
-                model_used = getattr(client, "model_name", None) or get_settings().groq_model
+                model_used = (
+                    getattr(client, "model_name", None)
+                    or getattr(client, "model", None)
+                    or get_settings().active_llm_model
+                )
                 resume.parse_status = ParseStatus.PARSED.value
                 resume.parse_error = None
                 resume.parsed_json = parsed_dict

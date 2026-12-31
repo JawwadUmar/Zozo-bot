@@ -5,7 +5,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config.settings import reload_settings
+from app.config.settings import SUPPORTED_LLM_PROVIDERS, reload_settings
 from app.db.models import AppSetting
 from app.services.env_sync_service import EnvSyncService, mask_secret
 
@@ -113,7 +113,15 @@ class SettingsService:
                 secret_updates[key] = text_val
                 row.value = None
             else:
-                row.value = "" if raw_val is None else str(raw_val)
+                text_val = "" if raw_val is None else str(raw_val)
+                if key == "llm_provider":
+                    normalized = text_val.strip().lower()
+                    if normalized not in SUPPORTED_LLM_PROVIDERS:
+                        raise ValueError(
+                            f"Invalid llm_provider {text_val!r}. Expected one of: {', '.join(SUPPORTED_LLM_PROVIDERS)}."
+                        )
+                    text_val = normalized
+                row.value = text_val
 
         session.commit()
 

@@ -11,6 +11,10 @@ ENV_FILE_PATH = PROJECT_ROOT / ".env"
 _TRUE_VALUES = {"1", "true", "yes", "y", "on"}
 _FALSE_VALUES = {"0", "false", "no", "n", "off"}
 
+SUPPORTED_LLM_PROVIDERS = ("groq", "gemini")
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
 
 def _parse_bool(value: Any, default: bool = False) -> bool:
     if isinstance(value, bool):
@@ -45,9 +49,12 @@ class AppSettings(BaseSettings):
     linkedin_job_link: str = Field(default="", alias="LINKEDIN_JOB_LINK")
     phone_number: str = Field(default="", alias="PHONE_NUMBER")
 
-    # LLM / Groq
+    # LLM Provider (groq | gemini)
+    llm_provider: str = Field(default="groq", alias="LLM_PROVIDER")
     groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
-    groq_model: str = Field(default="openai/gpt-oss-120b", alias="GROQ_MODEL")
+    groq_model: str = Field(default=DEFAULT_GROQ_MODEL, alias="GROQ_MODEL")
+    gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
+    gemini_model: str = Field(default=DEFAULT_GEMINI_MODEL, alias="GEMINI_MODEL")
     groq_temperature: float = Field(default=0.3, alias="GROQ_TEMPERATURE")
     enable_llm_job_evaluation: bool = Field(default=True, alias="ENABLE_LLM_JOB_EVALUATION")
 
@@ -80,6 +87,14 @@ class AppSettings(BaseSettings):
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     log_retention_days: int = Field(default=30, alias="LOG_RETENTION_DAYS")
     data_dir: str = Field(default="", alias="DATA_DIR")
+
+    @field_validator("llm_provider", mode="before")
+    @classmethod
+    def _validate_llm_provider(cls, value: Any) -> str:
+        if value is None:
+            return "groq"
+        text = str(value).strip().lower()
+        return text or "groq"
 
     @field_validator("enable_llm_job_evaluation", mode="before")
     @classmethod
@@ -145,8 +160,38 @@ class AppSettings(BaseSettings):
         return bool(self.linkedin_email.strip() and self.linkedin_password.strip())
 
     @property
+    def active_llm_provider(self) -> str:
+        return self.llm_provider.strip().lower() or "groq"
+
+    @property
     def has_groq_api_key(self) -> bool:
         return bool(self.groq_api_key.strip())
+
+    @property
+    def has_gemini_api_key(self) -> bool:
+        return bool(self.gemini_api_key.strip())
+
+    @property
+    def active_llm_api_key(self) -> str:
+        provider = self.active_llm_provider
+        if provider == "gemini":
+            return self.gemini_api_key
+        if provider == "groq":
+            return self.groq_api_key
+        return ""
+
+    @property
+    def active_llm_model(self) -> str:
+        provider = self.active_llm_provider
+        if provider == "gemini":
+            return self.gemini_model.strip() or DEFAULT_GEMINI_MODEL
+        if provider == "groq":
+            return self.groq_model.strip() or DEFAULT_GROQ_MODEL
+        return ""
+
+    @property
+    def has_llm_api_key(self) -> bool:
+        return bool(self.active_llm_api_key.strip())
 
     def missing_required_credentials(self) -> list[str]:
         missing: list[str] = []
@@ -154,8 +199,16 @@ class AppSettings(BaseSettings):
             missing.append("LINKEDIN_EMAIL")
         if not self.linkedin_password.strip():
             missing.append("LINKEDIN_PASSWORD")
-        if self.enable_llm_job_evaluation and not self.groq_api_key.strip():
-            missing.append("GROQ_API_KEY")
+        if self.enable_llm_job_evaluation:
+            provider = self.active_llm_provider
+            if provider == "groq":
+                if not self.groq_api_key.strip():
+                    missing.append("GROQ_API_KEY")
+            elif provider == "gemini":
+                if not self.gemini_api_key.strip():
+                    missing.append("GEMINI_API_KEY")
+            else:
+                missing.append(f"LLM_PROVIDER (unsupported: {provider})")
         return missing
 
 

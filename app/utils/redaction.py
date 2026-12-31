@@ -18,6 +18,7 @@ def collect_known_secrets(extra_secrets: Iterable[str] = ()) -> list[str]:
     candidates: list[str] = [
         settings.linkedin_password,
         settings.groq_api_key,
+        settings.gemini_api_key,
     ]
     try:
         parsed_db = urlparse(settings.database_url)

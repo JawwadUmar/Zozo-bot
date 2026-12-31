@@ -3,7 +3,10 @@ export interface HealthStatus {
   db_connected: boolean;
   db_error: string | null;
   has_linkedin_credentials: boolean;
+  llm_provider?: "groq" | "gemini" | string;
   has_groq_api_key: boolean;
+  has_gemini_api_key?: boolean;
+  has_llm_api_key?: boolean;
   missing_credentials: string[];
   has_profile: boolean;
   has_active_resume: boolean;
